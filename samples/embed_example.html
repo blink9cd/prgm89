@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>Prgm89: Zero-Build Web Embed Example</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./demo_preview.css" />
+    <script type="module" src="./embed_example.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="container">
+        <h1>Prgm89 Web Embed Example</h1>
+        <p class="subtitle">
+          Strict-CSP, zero-build <code>&lt;prgm89-player&gt;</code> embed using
+          a hosted catalog manifest and local drag-and-drop.
+        </p>
+      </div>
+    </header>
+
+    <main class="container layout">
+      <section class="player-stage">
+        <prgm89-player
+          id="player"
+          data-catalog="./embed_catalog.json"
+        ></prgm89-player>
+      </section>
+
+      <aside class="guide-card" aria-labelledby="embed-guide-heading">
+        <h2 id="embed-guide-heading">Two Ways to Play</h2>
+        <ol class="guide-list">
+          <li>
+            <strong>Preloaded hosted manifest:</strong> The
+            <code>data-catalog="./embed_catalog.json"</code> attribute populates
+            the game dropdown automatically from JSON. Select
+            <strong>Snake89 (demo_snake89.89p)</strong> or
+            <strong>Hello Demo (demo_hello.89p)</strong> to start immediately.
+          </li>
+          <li>
+            <strong>Visitor drop-to-demo mode:</strong> Visitors can also drag
+            and drop any local <code>.89g</code>, <code>.89p</code>, or TiEmu
+            <code>.skn</code> file onto the calculator shell (or use
+            <strong>Tools &rarr; Load .89g/.89p</strong> and
+            <strong>Tools &rarr; Load .skn</strong>) with zero server uploads.
+          </li>
+        </ol>
+      </aside>
+    </main>
+  </body>
+</html>

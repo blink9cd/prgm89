@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <title>Prgm89: Hand-Verification Preview</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./demo_preview.css" />
+    <script type="module" src="./demo_preview.js"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="container">
+        <h1>Prgm89 Preview</h1>
+        <p class="subtitle">
+          Standalone strict-CSP hand-verification harness for
+          <code>&lt;prgm89-player&gt;</code>.
+        </p>
+      </div>
+    </header>
+
+    <main class="container layout">
+      <section class="player-stage">
+        <prgm89-player id="player"></prgm89-player>
+      </section>
+
+      <aside class="guide-card" aria-labelledby="guide-heading">
+        <h2 id="guide-heading">Quick Verification Guide</h2>
+        <ol class="guide-list">
+          <li>
+            <strong>Auto-loaded demo:</strong>
+            <code>demo_snake89.89p</code> boots automatically on the
+            160&times;100 LCD. Use the arrow keys (or on-screen D-pad) to steer,
+            eat food dots to grow and score, and press <kbd>Enter</kbd> to
+            restart after Game Over. Switch to
+            <strong>Hello Demo (demo_hello.89p)</strong> in the game dropdown
+            for a minimal source-inspection sample.
+          </li>
+          <li>
+            <strong>Inspect source:</strong> Open
+            <strong>Tools &rarr; Source &amp; Variables</strong> to view the
+            detokenized TI-BASIC listing.
+          </li>
+          <li>
+            <strong>Virtual keypad:</strong> Click the <strong>Keypad</strong>
+            button to toggle the numeric keypad drawer inside the built-in
+            Classic calculator chassis for touch and pointer input.
+          </li>
+          <li>
+            <strong>Load your own archive or skin:</strong> Click
+            <strong>Tools &rarr; Load .89g/.89p</strong> or
+            <strong>Tools &rarr; Load .skn</strong>, or drag and drop any local
+            <code>.89g</code>, <code>.89p</code>, or TiEmu
+            <code>.skn</code> skin file onto the calculator chassis.
+          </li>
+        </ol>
+      </aside>
+    </main>
+  </body>
+</html>

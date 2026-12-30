@@ -1,0 +1,12 @@
+[
+  {
+    "name": "Snake89 (demo_snake89.89p)",
+    "url": "./demo_snake89.89p",
+    "controls": "Arrow keys to steer · ENTER to restart · ESC to end"
+  },
+  {
+    "name": "Hello Demo (demo_hello.89p)",
+    "url": "./demo_hello.89p",
+    "controls": "Press ENTER to continue · click Keypad for digits"
+  }
+]

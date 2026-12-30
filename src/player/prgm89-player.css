@@ -1,0 +1,196 @@
+/** External Shadow DOM stylesheet for `<prgm89-player>` (strict CSP). */
+
+:host {
+  --prgm89-bg: #1e232a;
+  --prgm89-surface: #272e38;
+  --prgm89-bezel: #181b21;
+  --prgm89-border: #3a4452;
+  --prgm89-text: #eef2f7;
+  --prgm89-key-bg: #262b34;
+  --prgm89-accent: #5d8ef5;
+  --prgm89-lcd-frame: #99ad87;
+  --prgm89-sh:
+    inset 0 1px 0 rgb(255 255 255 / 26%), 0 2px 0 #14171d,
+    0 3px 5px rgb(0 0 0 / 45%);
+  display: block;
+  max-width: 460px;
+  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  color: var(--prgm89-text);
+  box-sizing: border-box;
+}
+
+:host(:focus-visible),
+:is(
+  .prgm89-btn,
+  .prgm89-game-select,
+  .prgm89-skin-select,
+  .prgm89-fkey,
+  .prgm89-key
+):focus-visible {
+  outline: 2px solid var(--prgm89-accent);
+  outline-offset: 2px;
+}
+
+:host(:focus-visible) {
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.prgm89-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.prgm89-utility-bar,
+.prgm89-status {
+  border: 1px solid var(--prgm89-border);
+  border-radius: 8px;
+}
+
+.prgm89-utility-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  background: var(--prgm89-surface);
+}
+
+.prgm89-game-select,
+.prgm89-skin-select {
+  flex: 1 1 130px;
+  min-width: 115px;
+  padding: 0.35rem 0.5rem;
+  background: var(--prgm89-bg);
+  color: var(--prgm89-text);
+  border: 1px solid var(--prgm89-border);
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+.prgm89-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.prgm89-btn {
+  padding: 0.35rem 0.58rem;
+  background: var(--prgm89-key-bg);
+  color: var(--prgm89-text);
+  border: 1px solid var(--prgm89-border);
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.2;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.prgm89-btn:hover {
+  background: #353c48;
+}
+
+.prgm89-btn:active {
+  background: #1c2027;
+}
+
+.prgm89-btn-armed,
+.prgm89-status-error {
+  border-color: #d9534f;
+  background: #3a1f22;
+  color: #ffd7d5;
+}
+
+.prgm89-btn[aria-pressed="true"],
+.prgm89-btn[aria-expanded="true"],
+.prgm89-numpad-toggle[aria-expanded="true"] {
+  border-color: var(--prgm89-accent);
+  box-shadow: inset 0 0 0 1px var(--prgm89-accent);
+}
+
+.prgm89-status {
+  padding: 0.5rem 0.7rem;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  background: var(--prgm89-surface);
+}
+
+.prgm89-status-warn {
+  border-color: #e0a800;
+  background: #362e18;
+  color: #ffe8a3;
+}
+
+.prgm89-status-info {
+  border-color: var(--prgm89-accent);
+  background: #1c2c42;
+  color: #d6e7ff;
+}
+
+.prgm89-chassis.prgm89-drop-active {
+  border-radius: 32px;
+  box-shadow: 0 0 0 3px rgb(93 142 245 / 45%);
+}
+
+.prgm89-skin-stage {
+  display: flex;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: 14px;
+  background: #12161b;
+  border: 1px solid var(--prgm89-border);
+}
+
+.prgm89-shell[data-modifier="2nd"] .prgm89-skin-stage {
+  box-shadow: 0 0 0 2px #e2a842;
+}
+
+.prgm89-shell[data-modifier="alpha"] .prgm89-skin-stage {
+  box-shadow: 0 0 0 2px #b46ab2;
+}
+
+.prgm89-shell[data-modifier="diamond"] .prgm89-skin-stage {
+  box-shadow: 0 0 0 2px #32c4b0;
+}
+
+.prgm89-skin-canvas.prgm89-skin-hit {
+  cursor: pointer;
+}
+
+.prgm89-skin-canvas {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: min(76vh, 680px);
+  height: auto;
+  border-radius: 10px;
+}
+
+.prgm89-controls-hint {
+  margin-top: 0.35rem;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: #a9b6c7;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prgm89-skin-stage[hidden],
+[hidden] {
+  display: none;
+}

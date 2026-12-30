@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.venv/
+# `pip install .` builds in place, leaving these beside the sources.
+build/
+*.egg-info/
+# Node.js dependency tree (unanchored, no trailing slash so symlinks are ignored too).
+node_modules
+# SwiftPM build output and per-package state beside mac_app/app/.
+.build/
+.swiftpm/

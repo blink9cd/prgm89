@@ -1,0 +1,39 @@
+/** Responsive mobile layout and reduced-motion rules for `<prgm89-player>`. */
+
+@media (prefers-reduced-motion: reduce) {
+  .prgm89-fkey,
+  .prgm89-key {
+    transition: none;
+  }
+}
+
+@media (width <= 420px) {
+  .prgm89-utility-bar {
+    gap: 0.3rem;
+    padding: 0.4rem;
+  }
+
+  .prgm89-btn {
+    padding: 0.3rem 0.46rem;
+    font-size: 0.74rem;
+  }
+
+  .prgm89-builtin-chassis {
+    padding: 0.78rem 0.68rem 0.9rem;
+    gap: 0.56rem;
+  }
+
+  .prgm89-controls {
+    gap: 0.45rem;
+  }
+
+  .prgm89-dpad {
+    grid-template: 1.56rem 1.82rem 1.56rem / 1.72rem 1.88rem 1.72rem;
+    padding: 0.2rem;
+  }
+
+  .prgm89-key-fn,
+  .prgm89-key-enter {
+    font-size: 0.66rem;
+  }
+}

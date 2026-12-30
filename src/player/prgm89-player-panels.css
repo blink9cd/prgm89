@@ -1,0 +1,157 @@
+/** External Shadow DOM stylesheet for Tools drawer, Help, and Inspector panels. */
+
+.prgm89-tools-drawer,
+.prgm89-help-panel,
+.prgm89-source-drawer {
+  border: 1px solid var(--prgm89-border);
+  border-radius: 8px;
+  background: var(--prgm89-surface);
+  padding: 0.55rem 0.65rem;
+}
+
+.prgm89-tools-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.prgm89-tools-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.prgm89-tools-group-title,
+.prgm89-help-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9fa9b8;
+}
+
+.prgm89-tools-group-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.prgm89-contrast-val {
+  min-width: 1.6rem;
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--prgm89-text);
+}
+
+.prgm89-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.prgm89-help-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.prgm89-help-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.24rem 0.65rem;
+  margin: 0;
+  font-size: 0.76rem;
+  align-items: center;
+}
+
+.prgm89-help-key,
+.prgm89-help-desc {
+  margin: 0;
+}
+
+.prgm89-help-desc {
+  color: #cfd9e5;
+}
+
+.prgm89-kbd {
+  display: inline-block;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--prgm89-border);
+  border-radius: 4px;
+  background: var(--prgm89-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--prgm89-text);
+}
+
+.prgm89-source-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--prgm89-bezel);
+  max-height: 300px;
+  overflow: auto;
+}
+
+.prgm89-inspector-meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #b7c5d8;
+  border-bottom: 1px solid var(--prgm89-border);
+  padding-bottom: 0.3rem;
+}
+
+.prgm89-inspector-empty {
+  font-size: 0.74rem;
+  color: #8c98a8;
+}
+
+.prgm89-vars-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.74rem;
+}
+
+.prgm89-vars-table th,
+.prgm89-vars-table td {
+  text-align: left;
+  padding: 0.18rem 0.35rem;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.prgm89-vars-table th {
+  color: #9fa9b8;
+  font-weight: 700;
+}
+
+.prgm89-var-type {
+  color: #8cb4ff;
+}
+
+.prgm89-source-code {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #cfd9e5;
+}
+
+.prgm89-source-line {
+  display: inline;
+}
+
+.prgm89-source-line-active {
+  background: rgb(93 142 245 / 28%);
+  color: #ffffff;
+  border-radius: 3px;
+}
+
+.prgm89-tools-drawer[hidden],
+.prgm89-help-panel[hidden],
+.prgm89-source-drawer[hidden] {
+  display: none;
+}
