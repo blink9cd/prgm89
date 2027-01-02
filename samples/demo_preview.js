@@ -2,9 +2,8 @@
  * Standalone hand-verification preview bootstrap for `<prgm89-player>`.
  *
  * Registers the `<prgm89-player>` Web Component, populates its catalog with the
- * bundled `demo_snake89.89p` (default interactive demo) and `demo_hello.89p`
- * samples using location-independent relative URLs, supports `?game=<name>`
- * deep-linking, and auto-loads on startup.
+ * bundled `demo_snake89.89p` and `demo_hello.89p` samples using
+ * location-independent relative URLs, and supports `?game=<name>` deep-linking.
  */
 
 import { definePlayer } from "../src/index.js";
@@ -25,7 +24,7 @@ if (player) {
     {
       name: "Snake89 (demo_snake89.89p)",
       url: SNAKE_URL,
-      controls: "Arrow keys to steer · ENTER to restart · ESC to end",
+      controls: "ENTER to start · Arrow keys to steer · ESC to end",
     },
     {
       name: "Hello Demo (demo_hello.89p)",
@@ -37,12 +36,13 @@ if (player) {
 
   const query = new URLSearchParams(window.location.search).get("game");
   const idx = findCatalogGameByQuery(games, query);
-  const chosenIdx = idx >= 0 ? idx : 0;
-  const chosen = games[chosenIdx];
-  const gameSelect = player.shadowRoot?.querySelector(".prgm89-game-select");
-  if (gameSelect instanceof HTMLSelectElement) {
-    gameSelect.value = String(chosenIdx);
+  if (idx >= 0) {
+    const chosen = games[idx];
+    const gameSelect = player.shadowRoot?.querySelector(".prgm89-game-select");
+    if (gameSelect instanceof HTMLSelectElement) {
+      gameSelect.value = String(idx);
+    }
+    player.setControlsHint(chosen.controls ?? "");
+    void player.loadFromUrl(chosen.url);
   }
-  player.setControlsHint(chosen.controls ?? "");
-  void player.loadFromUrl(chosen.url);
 }

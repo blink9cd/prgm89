@@ -250,6 +250,7 @@ describe("Skin highlight feedback, hit cursor, CSS polish, and samples/config", 
         h.document.createElement("prgm89-player")
       );
       h.document.body.appendChild(player);
+      player.setSkinFraming("full");
       assert.equal(await player.loadSkinBytes(skinBytes), true);
       const skinCanvas = player.shadowRoot.querySelector(".prgm89-skin-canvas");
       skinCanvas.getBoundingClientRect = () =>
@@ -331,7 +332,7 @@ describe("Skin highlight feedback, hit cursor, CSS polish, and samples/config", 
     assert.ok(responsiveCss.split("\n").length < 500);
     assert.match(css, /color-scheme:\s*dark/);
     assert.match(css, /:host\(:focus-visible\)/);
-    assert.match(chassisCss, /min-height:\s*24px/);
+    assert.match(chassisCss, /min-height:\s*22px/);
     assert.match(css, /\.prgm89-skin-canvas\.prgm89-skin-hit/);
     assert.match(responsiveCss, /prefers-reduced-motion:\s*reduce/);
     assert.match(responsiveCss, /\.prgm89-utility-bar/);

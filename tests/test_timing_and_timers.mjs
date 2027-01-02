@@ -195,25 +195,20 @@ describe("deltaTime accumulator and Authentic / Fast / Turbo speed modes", () =>
     assert.equal(loadPlayerPrefs(makeStore("fast")).speed, "fast");
   });
 
-  it("cycles Authentic -> Fast -> Turbo -> Authentic on <prgm89-player> speed button", () => {
+  it("selects Authentic, Fast, and Turbo on <prgm89-player> speed dropdown", () => {
     const h2 = createDomHarness();
     try {
       const p2 = /** @type {any} */ (
         h2.document.createElement("prgm89-player")
       );
       h2.document.body.appendChild(p2);
-      const btn = p2.shadowRoot.querySelector(".prgm89-speed-btn");
-      for (const [mode, label, pressed] of [
-        ["authentic", "Authentic", "false"],
-        ["fast", "Fast", "true"],
-        ["turbo", "Turbo", "true"],
-        ["authentic", "Authentic", "false"],
-      ]) {
-        assert.deepEqual(
-          [p2.getSpeed(), btn.textContent, btn.getAttribute("aria-pressed")],
-          [mode, label, pressed],
-        );
-        btn.click();
+      const sel = p2.shadowRoot.querySelector(".prgm89-speed-select");
+      assert.equal(p2.getSpeed(), "authentic");
+      assert.equal(sel.value, "authentic");
+      for (const mode of ["fast", "turbo", "authentic", "fast"]) {
+        sel.value = mode;
+        sel.dispatchEvent(new h2.window.Event("change"));
+        assert.equal(p2.getSpeed(), mode);
       }
       assert.equal(loadPlayerPrefs(h2.window.localStorage).speed, "fast");
       p2.setAttribute("speed", "normal");
@@ -449,6 +444,7 @@ describe("latching 2nd and ALPHA modifiers", () => {
       });
       player.registerBackend(backend);
       await player.loadArchiveBytes(DEMO_HELLO_BYTES);
+      player.setSkinFraming("full");
       assert.equal(await player.loadSkinBytes(buildModifierSkinBytes()), true);
 
       const skinCanvas = player.shadowRoot.querySelector(".prgm89-skin-canvas");

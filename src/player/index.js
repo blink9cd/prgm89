@@ -40,7 +40,7 @@ export {
   PREFS_STORAGE_KEY,
   SPEED_LABELS,
   loadPlayerPrefs,
-  nextSpeedMode,
+  normalizeSkinFraming,
   normalizeSpeedMode,
   resolveStorage,
   savePlayerPrefs,

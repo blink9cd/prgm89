@@ -21,8 +21,8 @@ import {
   createMockBackend,
 } from "./player_harness.mjs";
 
-describe("clean 5-control utility bar and grouped Tools drawer", () => {
-  it("renders exactly 5 primary controls in utility bar and 4 grouped sections in Tools drawer", () => {
+describe("labeled utility bar and floating Settings / Source popovers", () => {
+  it("renders labeled dropdowns, top-level Load/Source, and floating Settings popover", () => {
     const h = createDomHarness({ html: "<prgm89-player></prgm89-player>" });
     try {
       const player = /** @type {any} */ (
@@ -30,24 +30,17 @@ describe("clean 5-control utility bar and grouped Tools drawer", () => {
       );
       const sr = player.shadowRoot;
       const bar = sr.querySelector(".prgm89-utility-bar");
-      assert.equal(bar.children.length, 5);
-      assert.equal(
-        bar.children[0].classList.contains("prgm89-game-select"),
-        true,
+      const labels = [...bar.querySelectorAll(".prgm89-field-label")].map(
+        (el) => el.textContent,
       );
-      assert.equal(
-        bar.children[1].classList.contains("prgm89-skin-select"),
-        true,
-      );
-      assert.equal(
-        bar.children[2].classList.contains("prgm89-speed-btn"),
-        true,
-      );
-      assert.equal(
-        bar.children[3].classList.contains("prgm89-tools-btn"),
-        true,
-      );
-      assert.equal(bar.children[4].classList.contains("prgm89-help-btn"), true);
+      assert.deepEqual(labels.slice(0, 3), ["Game", "Skin", "Speed"]);
+      assert.ok(bar.querySelector(".prgm89-game-select"));
+      assert.ok(bar.querySelector(".prgm89-skin-select"));
+      assert.ok(bar.querySelector(".prgm89-load-btn"));
+      assert.ok(bar.querySelector(".prgm89-speed-select"));
+      assert.ok(bar.querySelector(".prgm89-source-btn"));
+      assert.ok(bar.querySelector(".prgm89-tools-btn"));
+      assert.ok(bar.querySelector(".prgm89-help-btn"));
 
       const toolsBtn = sr.querySelector(".prgm89-tools-btn");
       const toolsDrawer = sr.querySelector(".prgm89-tools-drawer");
@@ -58,22 +51,23 @@ describe("clean 5-control utility bar and grouped Tools drawer", () => {
       toolsBtn.click();
       assert.equal(toolsDrawer.hidden, false);
       assert.equal(toolsBtn.getAttribute("aria-expanded"), "true");
-
       const groupTitles = [
         ...toolsDrawer.querySelectorAll(".prgm89-tools-group-title"),
       ].map((el) => el.textContent);
-      assert.deepEqual(groupTitles, ["Files", "Session", "Display", "Inspect"]);
+      assert.deepEqual(groupTitles, ["Display", "Session", "Library"]);
 
       const keepBtn = sr.querySelector(".prgm89-keep-library-btn");
       assert.equal(keepBtn.disabled, true);
 
-      // Grid & Contrast controls inside Display group
+      // Grid & Contrast controls inside Display group (with disabled bounds)
       const gridBtn = sr.querySelector(".prgm89-grid-btn");
       const decBtn = sr.querySelector(".prgm89-contrast-dec-btn");
       const incBtn = sr.querySelector(".prgm89-contrast-inc-btn");
       const valEl = sr.querySelector(".prgm89-contrast-val");
       assert.equal(gridBtn.getAttribute("aria-pressed"), "false");
       assert.equal(valEl.textContent, "0");
+      assert.equal(decBtn.disabled, false);
+      assert.equal(incBtn.disabled, false);
 
       gridBtn.click();
       assert.equal(player.getGrid(), true);
@@ -253,7 +247,8 @@ describe("Keyboard Cheat-Sheet (?) and Live Source/Variables Inspector", () => {
         "+ - * / .",
         "Space",
         "2nd",
-        "ALPHA",
+        "♦",
+        "alpha",
         "♦+",
         "♦-",
       ]) {
@@ -478,8 +473,8 @@ describe("Keyboard Cheat-Sheet (?) and Live Source/Variables Inspector", () => {
       );
       for (const token of [
         ".prgm89-builtin-chassis",
-        ".prgm89-bezel::after",
-        ".prgm89-screen-frame::after",
+        ".prgm89-bezel",
+        ".prgm89-screen-frame",
         ".prgm89-key-second",
         ".prgm89-key-diamond",
         ".prgm89-key-alpha",

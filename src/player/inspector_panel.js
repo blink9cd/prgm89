@@ -10,7 +10,8 @@
  * @typedef {import("../backend.js").DebugState} DebugState
  *
  * @typedef {object} InspectorPanelRefs
- * @property {HTMLElement} sourceDrawer - Root collapsible inspector container.
+ * @property {HTMLElement} sourceDrawer - Root floating inspector popover.
+ * @property {HTMLButtonElement} sourceCloseBtn - Close button inside inspector popover.
  * @property {HTMLElement} inspectorMeta - Program / folder / state summary bar.
  * @property {HTMLElement} inspectorVars - Live variable table host.
  * @property {HTMLElement} sourceCode - `<pre>` holding detokenized source lines.
@@ -50,6 +51,20 @@ export function buildInspectorPanel(doc) {
   sourceDrawer.setAttribute("aria-label", "Source and Variables Inspector");
   sourceDrawer.hidden = true;
 
+  const header = el(doc, "div", "prgm89-popover-header");
+  header.appendChild(
+    el(doc, "div", "prgm89-popover-title", "Source & Variables"),
+  );
+  const sourceCloseBtn = el(
+    doc,
+    "button",
+    "prgm89-btn prgm89-popover-close-btn prgm89-source-close-btn",
+    "×",
+  );
+  sourceCloseBtn.type = "button";
+  sourceCloseBtn.setAttribute("aria-label", "Close source inspector");
+  header.appendChild(sourceCloseBtn);
+
   const inspectorMeta = el(
     doc,
     "div",
@@ -59,8 +74,14 @@ export function buildInspectorPanel(doc) {
   const inspectorVars = el(doc, "div", "prgm89-inspector-vars");
   const sourceCode = el(doc, "pre", "prgm89-source-code");
 
-  sourceDrawer.append(inspectorMeta, inspectorVars, sourceCode);
-  return { sourceDrawer, inspectorMeta, inspectorVars, sourceCode };
+  sourceDrawer.append(header, inspectorMeta, inspectorVars, sourceCode);
+  return {
+    sourceDrawer,
+    sourceCloseBtn,
+    inspectorMeta,
+    inspectorVars,
+    sourceCode,
+  };
 }
 
 /**

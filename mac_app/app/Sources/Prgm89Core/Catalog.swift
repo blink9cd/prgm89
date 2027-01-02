@@ -4,7 +4,7 @@ import Foundation
 public enum AppConfig {
   public static let scheme = "prgm89"
   public static let host = "app"
-  public static let appName = "Prgm89"
+  public static let appName = "PRGM-89"
   public static let supportFolder = "Prgm89"
   public static let windowAutosave = "Prgm89MainWindow"
   public static let startURLString = "prgm89://app/mac_app/app_page.html"
@@ -59,7 +59,7 @@ public func mimeType(for pathExtension: String) -> String {
 /// Validate that a requested user asset filename is a single safe path component.
 public func isSafeFilename(_ name: String) -> Bool {
   guard !name.isEmpty, name != ".", name != ".." else { return false }
-  return !name.contains("/") && !name.contains("\\")
+  return !name.contains("/") && !name.contains("\\") && !name.contains("\0")
 }
 
 /// Validate that a relative user asset path contains only safe path segments.
@@ -72,12 +72,18 @@ public func isSafeRelativePath(_ path: String) -> Bool {
   }
 }
 
-/// Resolve a bundled relative path under ``webRoot``, rejecting traversal outside it.
+/// Resolve a bundled regular file under ``webRoot``, rejecting traversal and symlink escapes.
 public func resolveBundledFile(webRoot: URL, relativePath: String) -> URL? {
-  let root = webRoot.standardizedFileURL
-  let target = root.appendingPathComponent(relativePath).standardizedFileURL
-  guard target.path.hasPrefix(directoryPrefix(root)) else { return nil }
-  return target
+  guard isSafeRelativePath(relativePath) else { return nil }
+  let resolvedRoot = webRoot.resolvingSymlinksInPath().standardizedFileURL
+  let candidate = resolvedRoot.appendingPathComponent(relativePath, isDirectory: false)
+  let resolvedTarget = candidate.resolvingSymlinksInPath().standardizedFileURL
+  guard resolvedTarget.path.hasPrefix(directoryPrefix(resolvedRoot)) else { return nil }
+  guard (try? resolvedTarget.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+  else {
+    return nil
+  }
+  return resolvedTarget
 }
 
 /// Resolve a nested regular file under ``baseDir``, rejecting traversal and symlink escapes.

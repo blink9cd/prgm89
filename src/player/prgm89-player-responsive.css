@@ -5,6 +5,11 @@
   .prgm89-key {
     transition: none;
   }
+
+  .prgm89-shell[data-idle="true"] .prgm89-game-select {
+    animation: none;
+    box-shadow: 0 0 0 2px rgb(93 142 245 / 80%);
+  }
 }
 
 @media (width <= 420px) {
@@ -28,8 +33,12 @@
   }
 
   .prgm89-dpad {
-    grid-template: 1.56rem 1.82rem 1.56rem / 1.72rem 1.88rem 1.72rem;
-    padding: 0.2rem;
+    transform: scale(0.88);
+    transform-origin: center right;
+  }
+
+  .prgm89-tools-select-grid {
+    grid-template-columns: 1fr;
   }
 
   .prgm89-key-fn,

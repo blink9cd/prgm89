@@ -48,17 +48,42 @@ describe("Retina LCD micro-grid, contrast API, and ♦+/♦- shortcuts", () => {
 
       assert.equal(player.adjustContrast(5), 3);
       assert.equal(player.getContrast(), 3);
+      assert.equal(
+        player.shadowRoot.querySelector(".prgm89-contrast-inc-btn").disabled,
+        true,
+      );
+      assert.equal(
+        player.shadowRoot.querySelector(".prgm89-contrast-dec-btn").disabled,
+        false,
+      );
       assert.equal(player.adjustContrast(-10), -3);
       assert.equal(player.getContrast(), -3);
+      assert.equal(
+        player.shadowRoot.querySelector(".prgm89-contrast-dec-btn").disabled,
+        true,
+      );
+      assert.equal(
+        player.shadowRoot.querySelector(".prgm89-contrast-inc-btn").disabled,
+        false,
+      );
       assert.equal(player.adjustContrast(/** @type {any} */ ("bad")), -3);
 
       player.setContrast(1);
       assert.equal(player.getContrast(), 1);
+      assert.equal(
+        player.shadowRoot.querySelector(".prgm89-contrast-dec-btn").disabled,
+        false,
+      );
+      assert.equal(
+        player.shadowRoot.querySelector(".prgm89-contrast-inc-btn").disabled,
+        false,
+      );
 
       assert.deepEqual(loadPlayerPrefs(h.window.localStorage), {
         speed: "fast",
         palette: "classic",
         skinName: "",
+        skinFraming: "cropped",
         grid: false,
         contrast: 1,
       });
@@ -69,8 +94,13 @@ describe("Retina LCD micro-grid, contrast API, and ♦+/♦- shortcuts", () => {
       );
       detached.setGrid(true);
       detached.setContrast(-2);
+      detached.setSkinFraming("full");
       assert.equal(detached.getGrid(), true);
       assert.equal(detached.getContrast(), -2);
+      assert.equal(detached.getSkinFraming(), "full");
+      h.document.body.appendChild(detached);
+      assert.equal(detached.getSkinFraming(), "full");
+      detached.remove();
     } finally {
       h.close();
     }

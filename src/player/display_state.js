@@ -8,9 +8,8 @@
 
 import { normalizeContrast } from "../display/canvas.js";
 import {
-  SPEED_LABELS,
   loadPlayerPrefs,
-  nextSpeedMode,
+  normalizeSkinFraming,
   normalizeSpeedMode,
   resolveStorage,
   restoreSavedCatalogSkin,
@@ -22,6 +21,7 @@ import {
  * @typedef {import("../display/canvas.js").CanvasAdapterOptions} CanvasAdapterOptions
  * @typedef {import("../display/canvas.js").PaletteName} PaletteName
  * @typedef {import("./dom.js").PlayerDomRefs} PlayerDomRefs
+ * @typedef {import("./prefs.js").SkinFramingMode} SkinFramingMode
  * @typedef {import("./prefs.js").SpeedMode} SpeedMode
  * @typedef {import("./skin_view.js").SkinController} SkinController
  */
@@ -34,10 +34,11 @@ import {
  * @property {() => CanvasAdapterOptions} getAdapterOptions
  * @property {() => SpeedMode} getSpeed
  * @property {(mode: string) => void} setSpeed
- * @property {() => void} cycleSpeed
  * @property {() => PaletteName} getPalette
  * @property {(name: string) => void} setPalette
- * @property {() => void} togglePalette
+ * @property {() => SkinFramingMode} getSkinFraming
+ * @property {(mode: string) => void} setSkinFraming
+ * @property {() => void} toggleSkinFraming
  * @property {() => boolean} getGrid
  * @property {(enabled: boolean) => void} setGrid
  * @property {() => number} getContrast
@@ -61,10 +62,13 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
   let speed = "authentic";
   /** @type {PaletteName} */
   let palette = "classic";
+  /** @type {SkinFramingMode} */
+  let skinFraming = "cropped";
   let grid = false;
   let contrast = 0;
   let gridExplicit = false;
   let contrastExplicit = false;
+  let framingExplicit = false;
   let savedSkinName = "";
 
   function persist() {
@@ -72,6 +76,7 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
       speed,
       palette,
       skinName: savedSkinName,
+      skinFraming,
       grid,
       contrast,
     });
@@ -80,8 +85,7 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
   /** @param {string} mode */
   function setSpeed(mode) {
     speed = normalizeSpeedMode(mode);
-    refs.speedBtn.textContent = SPEED_LABELS[speed];
-    refs.speedBtn.setAttribute("aria-pressed", String(speed !== "authentic"));
+    refs.speedSelect.value = speed;
     if (getAdapter()) {
       persist();
     }
@@ -90,9 +94,7 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
   /** @param {string} name */
   function setPalette(name) {
     palette = name === "highContrast" ? "highContrast" : "classic";
-    const isHc = palette === "highContrast";
-    refs.paletteBtn.textContent = isHc ? "High Contrast" : "Classic";
-    refs.paletteBtn.setAttribute("aria-pressed", String(isHc));
+    refs.paletteSelect.value = palette;
     const adapter = getAdapter();
     if (adapter) {
       adapter.setPalette(palette);
@@ -101,10 +103,28 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
     }
   }
 
+  function syncFramingControls() {
+    refs.skinFramingSelect.value = skinFraming;
+    refs.cropBtn.textContent = skinFraming === "full" ? "Full Body" : "Cropped";
+    skinCtrl.setFraming(skinFraming);
+  }
+
+  /** @param {string} mode */
+  function setSkinFraming(mode) {
+    skinFraming = normalizeSkinFraming(mode);
+    framingExplicit = true;
+    syncFramingControls();
+    if (getAdapter()) {
+      persist();
+    }
+  }
+
   function syncDisplayControls() {
     refs.gridBtn.setAttribute("aria-pressed", String(grid));
     refs.contrastVal.textContent =
       contrast > 0 ? `+${contrast}` : String(contrast);
+    refs.contrastDecBtn.disabled = contrast <= -3;
+    refs.contrastIncBtn.disabled = contrast >= 3;
   }
 
   /** @param {boolean} enabled */
@@ -157,8 +177,10 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
     if (!hasSpeedAttr) setSpeed(prefs.speed);
     if (!hasPaletteAttr) setPalette(prefs.palette);
     savedSkinName = prefs.skinName;
+    if (!framingExplicit) skinFraming = prefs.skinFraming;
     if (!gridExplicit) grid = prefs.grid;
     if (!contrastExplicit) contrast = prefs.contrast;
+    syncFramingControls();
     syncDisplayControls();
   }
 
@@ -167,11 +189,12 @@ export function createDisplayState(refs, skinCtrl, getView, getAdapter) {
     getAdapterOptions: () => ({ palette, grid, contrast }),
     getSpeed: () => speed,
     setSpeed,
-    cycleSpeed: () => setSpeed(nextSpeedMode(speed)),
     getPalette: () => palette,
     setPalette,
-    togglePalette: () =>
-      setPalette(palette === "classic" ? "highContrast" : "classic"),
+    getSkinFraming: () => skinFraming,
+    setSkinFraming,
+    toggleSkinFraming: () =>
+      setSkinFraming(skinFraming === "cropped" ? "full" : "cropped"),
     getGrid: () => grid,
     setGrid,
     getContrast: () => contrast,

@@ -402,4 +402,46 @@ describe("Drop-to-Library workflow in <prgm89-player>", () => {
       h.close();
     }
   });
+
+  it("disambiguates restored local games that collide with URL-backed catalog entries", async () => {
+    const sharedBacking = new Map();
+    const idbHost = createMockIndexedDb({ backing: sharedBacking });
+    await saveLibraryItem(
+      { kind: "game", name: "Snake89", bytes: DEMO_HELLO_BYTES },
+      idbHost,
+    );
+    const h = createDomHarness({
+      html: "<prgm89-player></prgm89-player>",
+    });
+    try {
+      /** @type {any} */ (h.window).indexedDB = idbHost.indexedDB;
+      const player = /** @type {any} */ (
+        h.document.querySelector("prgm89-player")
+      );
+      player.games = [{ name: "Snake89", url: "./demo_snake89.89p" }];
+      assert.equal(await player.restoreLibrary(), 1);
+      assert.equal(
+        player.games.some(
+          (/** @type {any} */ g) => g.name === "Snake89" && Boolean(g.url),
+        ),
+        true,
+      );
+      assert.equal(
+        player.games.some(
+          (/** @type {any} */ g) => g.name === "Snake89 (local)" && !g.url,
+        ),
+        true,
+      );
+      // Calling restoreLibrary again does not duplicate the disambiguated local entry
+      assert.equal(await player.restoreLibrary(), 1);
+      assert.equal(
+        player.games.filter(
+          (/** @type {any} */ g) => g.name === "Snake89 (local)",
+        ).length,
+        1,
+      );
+    } finally {
+      h.close();
+    }
+  });
 });

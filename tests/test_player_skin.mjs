@@ -285,7 +285,8 @@ describe("<prgm89-player> runtime skin loading, switching, and pointer routing",
 
       assert.equal(builtin.hidden, true);
       assert.equal(skinStage.hidden, false);
-      assert.equal(skinCanvas.width, 320);
+      assert.ok(skinCanvas.width === 320 && skinCanvas.height < 640);
+      player.setSkinFraming("full");
       assert.equal(skinCanvas.height, 640);
       assert.ok(drawImageCalls >= 2);
 

@@ -19,13 +19,17 @@ if _SRC_DIR not in sys.path:  # pragma: no cover - already on path under mypy/re
 
 from asset_copy import copy_matching_files  # noqa: E402 - sibling src/ module
 from icon_render import render_prgm89_icon_png  # noqa: E402 - sibling src/ module
-from plist_builder import build_info_plist_bytes  # noqa: E402 - sibling src/ module
+from plist_builder import (  # noqa: E402 - sibling src/ module
+    build_info_plist_bytes,
+    read_local_about_metadata,
+)
 
-APP_DISPLAY_NAME = "Prgm89"
-APP_BUNDLE_NAME = f"{APP_DISPLAY_NAME}.app"
+APP_DISPLAY_NAME = "PRGM-89"
+APP_BUNDLE_NAME = "Prgm89.app"
 EXECUTABLE_NAME = "Prgm89"
 BUNDLE_ID = "org.prgm89.app"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
+APP_BUILD_YEAR = "2027"
 MIN_MACOS_VERSION = "14.0"
 
 DEFAULT_INSTALL_DIR = Path.home() / "Applications"
@@ -139,13 +143,18 @@ def build_icns(
             raise BuildError(f"iconutil failed: {proc.stderr.strip()}")
 
 
-def build_info_plist(*, support_dir: Path | None = None) -> bytes:
-    """Construct the XML ``Info.plist`` for the Prgm89 Dock app."""
+def build_info_plist(
+    *, support_dir: Path | None = None, about_home: Path | None = None
+) -> bytes:
+    """Construct the XML ``Info.plist`` for the PRGM-89 Dock app."""
+    about = read_local_about_metadata(Path.home() if about_home is None else about_home)
     return build_info_plist_bytes(
         display_name=APP_DISPLAY_NAME,
         executable_name=EXECUTABLE_NAME,
         bundle_id=BUNDLE_ID,
         app_version=APP_VERSION,
+        build_version=about.get("CFBundleVersion", APP_BUILD_YEAR),
+        copyright_text=about.get("NSHumanReadableCopyright"),
         min_macos_version=MIN_MACOS_VERSION,
         support_dir=support_dir,
         default_support_dir=DEFAULT_SUPPORT_DIR,
@@ -158,7 +167,11 @@ def copy_web_bundle(project_root: Path, dest_web_dir: Path) -> None:
     if not src_dir.is_dir():
         raise BuildError(f"Missing required source directory: {src_dir}")
     for path in sorted(src_dir.rglob("*")):
-        if path.is_file() and path.suffix.lower() in WEB_SRC_SUFFIXES:
+        if (
+            not path.is_symlink()
+            and path.is_file()
+            and path.suffix.lower() in WEB_SRC_SUFFIXES
+        ):
             target = dest_web_dir / path.relative_to(project_root)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, target)
@@ -172,7 +185,7 @@ def copy_web_bundle(project_root: Path, dest_web_dir: Path) -> None:
     )
     for rel in required_files:
         src_file = project_root / rel
-        if not src_file.is_file():
+        if src_file.is_symlink() or not src_file.is_file():
             raise BuildError(f"Missing required file: {src_file}")
         target = dest_web_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -288,11 +301,21 @@ def install_user_assets(
     copied_games = 0
     if skins_dir is not None:
         copied_skins = copy_matching_files(
-            skins_dir, support_dir / "skins", SKIN_SUFFIXES, "Skins", BuildError
+            skins_dir,
+            support_dir / "skins",
+            SKIN_SUFFIXES,
+            "Skins",
+            BuildError,
+            max_bytes=4 * 1024 * 1024,
         )
     if games_dir is not None:
         copied_games = copy_matching_files(
-            games_dir, support_dir / "games", GAME_SUFFIXES, "Games", BuildError
+            games_dir,
+            support_dir / "games",
+            GAME_SUFFIXES,
+            "Games",
+            BuildError,
+            max_bytes=512 * 1024,
         )
     return copied_skins, copied_games
 
@@ -363,8 +386,8 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         epilog=(
-            "Prerequisites: macOS with Apple Command Line Tools "
-            "(swiftc, codesign, sips, iconutil)."
+            "Prerequisites: macOS 14.0+, Python 3.11+, and Apple Command Line "
+            "Tools (swiftc, codesign, sips, iconutil)."
         ),
     )
     parser.add_argument(

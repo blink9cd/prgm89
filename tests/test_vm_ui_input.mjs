@@ -98,8 +98,9 @@ test("waiting_dialog pre-populates from memory and handles Request/DropDown keys
 
   backend.sendKey(TI89_KEYS.BACKSPACE); // -> "AB"
   backend.sendKey(TI89_KEYS.CLEAR); // -> ""
-  backend.sendKey(72); // 'H'
-  backend.sendKey(73); // 'I'
+  backend.sendKey(TI89_KEYS.NEGATE); // -> "-"
+  backend.sendKey(72); // 'H' -> "-H"
+  backend.sendKey(73); // 'I' -> "-HI"
 
   // DOWN moves focus to DropDown ("umode" pre-populated as 2 = "Med")
   backend.sendKey(TI89_KEYS.DOWN);
@@ -141,7 +142,7 @@ test("waiting_dialog pre-populates from memory and handles Request/DropDown keys
   const saved = JSON.parse(
     /** @type {string} */ (storage.getItem("prgm89_save_demo")),
   );
-  assert.equal(saved.vars.uname.value.value, "HI");
+  assert.equal(saved.vars.uname.value.value, "-HI");
   assert.equal(saved.vars.umode.value.value, 2);
   assert.equal(saved.vars.dok.value.value, 1);
 });
@@ -171,7 +172,7 @@ test("waiting_dialog ESC cancels dialog and text-only dialog confirms on ENTER",
   backend.sendKey(TI89_KEYS.ESC); // cancel -> ok1 = 0, x remains "KEEP"
 
   assert.equal(backend.step(100).state, "waiting_dialog");
-  // UP/DOWN on text-only dialog are safe no-ops; ENTER confirms -> ok2 = 1
+  // UP/DOWN on single-page text-only dialog are safe no-ops; ENTER confirms -> ok2 = 1
   backend.sendKey(TI89_KEYS.DOWN);
   backend.sendKey(TI89_KEYS.UP);
   backend.sendKey(TI89_KEYS.ENTER);

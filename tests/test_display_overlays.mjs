@@ -90,8 +90,8 @@ describe("in-LCD Dialog scrolling and Request horizontal scrolling", () => {
     });
     const snap5Open = new Uint8Array(fb.compose());
     assert.notDeepEqual(snap5Open, snap5Closed);
-    // Dropdown list box (listX=64..148) should have lit pixels in lower half of screen
-    assert.ok(countLit(snap5Open, 55, 88, 64, 148) > 0);
+    // Dropdown list box (listX=58..150) should have lit pixels in lower half of screen
+    assert.ok(countLit(snap5Open, 55, 88, 58, 150) > 0);
 
     // Empty-items dialog renders cleanly without crashing
     fb.renderDialog({ items: [] }, { focusIndex: 0, values: new Map() });

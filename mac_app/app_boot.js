@@ -2,7 +2,7 @@
  * Desktop bootstrap for `<prgm89-player>` inside the macOS WKWebView app.
  *
  * Registers `<prgm89-player>`, loads the dynamic `user-catalog.json` served by
- * the native `prgm89://app/` scheme handler, merges the bundled demo program,
+ * the native `prgm89://app/` scheme handler, merges the bundled demo programs,
  * wires native PNG export and window-wide drag-and-drop, and exposes a host
  * bridge for Finder double-click, Dock drop, and File menu open commands.
  */
@@ -24,7 +24,7 @@ import {
  * }} UserCatalogPayload
  * @typedef {{ postMessage: (payload: unknown) => void }} WebKitMessageHandler
  * @typedef {Window & {
- *   __prgm89OpenFromHost?: (kind: string, base64Data: string) => Promise<boolean>,
+ *   __prgm89OpenFromHost?: (kind: string, base64Data: string, filename?: string) => Promise<boolean>,
  *   __prgm89ReloadCatalog?: () => Promise<void>,
  *   __prgm89HostError?: (message: string) => void,
  *   __prgm89LibrarySaveResult?: (ok: boolean, name: string, errorMessage?: string) => void,
@@ -49,7 +49,7 @@ const BUNDLED_DEMOS = [
   {
     name: "Snake89 (demo_snake89.89p)",
     url: SNAKE_URL,
-    controls: "Arrow keys to steer · ENTER to restart · ESC to end",
+    controls: "ENTER to start · Arrow keys to steer · ESC to end",
   },
   {
     name: "Hello Demo (demo_hello.89p)",
@@ -133,7 +133,7 @@ async function fetchUserCatalog() {
       return /** @type {UserCatalogPayload} */ (parsed);
     }
   } catch {
-    // Fall back to the bundled demo if the catalog endpoint is unavailable.
+    // Fall back to the bundled demos if the catalog endpoint is unavailable.
   }
   return {};
 }
@@ -145,7 +145,6 @@ const player =
 const hostWindow = /** @type {Prgm89HostWindow} */ (window);
 
 let hostOpenedSkin = false;
-let hostOpenedArchive = false;
 /** @type {Promise<void>} */
 let opQueue = Promise.resolve();
 
@@ -176,7 +175,9 @@ function showHostError(message) {
     return;
   }
   banner.className = "prgm89-status prgm89-status-error";
-  banner.textContent = message;
+  const target = banner.querySelector(".prgm89-status-text") ?? banner;
+  target.textContent = message;
+  banner.querySelector(".prgm89-status-action-btn")?.remove();
   banner.hidden = false;
 }
 
@@ -194,9 +195,11 @@ function handleLibrarySaveResult(ok, name, errorMessage) {
       ? "prgm89-status prgm89-status-info"
       : "prgm89-status prgm89-status-error";
     const failReason = errorMessage || "Could not save file to Library.";
-    banner.textContent = ok
+    const target = banner.querySelector(".prgm89-status-text") ?? banner;
+    target.textContent = ok
       ? `Saved ${name} to Library.`
       : `${failReason} Reload or drop the file again to retry.`;
+    banner.querySelector(".prgm89-status-action-btn")?.remove();
     banner.hidden = false;
   }
 }
@@ -216,7 +219,7 @@ function syncCatalog(loadDefaults) {
     const userGames = Array.isArray(catalog.games) ? catalog.games : [];
     const userSkins = Array.isArray(catalog.skins) ? catalog.skins : [];
 
-    player.games = [...userGames, ...BUNDLED_DEMOS];
+    player.games = [...BUNDLED_DEMOS, ...userGames];
     player.skins = userSkins;
 
     if (!loadDefaults) {
@@ -230,25 +233,6 @@ function syncCatalog(loadDefaults) {
     ) {
       await player.loadSkinFromUrl(catalog.defaultSkinUrl);
     }
-    if (!hostOpenedArchive) {
-      const initialGameUrl =
-        typeof catalog.defaultGameUrl === "string" && catalog.defaultGameUrl
-          ? catalog.defaultGameUrl
-          : SNAKE_URL;
-      const loaded = await player.loadFromUrl(initialGameUrl);
-      if (loaded) {
-        const idx = player.games.findIndex((g) => g.url === initialGameUrl);
-        if (idx >= 0) {
-          const gameSelect = player.shadowRoot?.querySelector(
-            ".prgm89-game-select",
-          );
-          if (gameSelect instanceof HTMLSelectElement) {
-            gameSelect.value = String(idx);
-          }
-          player.setControlsHint(player.games[idx].controls ?? "");
-        }
-      }
-    }
   });
 }
 
@@ -257,13 +241,12 @@ function syncCatalog(loadDefaults) {
  *
  * @param {string} kind - `"skin"` or `"archive"`.
  * @param {string} base64Data - Base64-encoded file bytes.
+ * @param {string} [filename] - Optional filename for dropdown labeling.
  * @returns {Promise<boolean>}
  */
-function openFromHost(kind, base64Data) {
+function openFromHost(kind, base64Data, filename) {
   if (kind === "skin") {
     hostOpenedSkin = true;
-  } else {
-    hostOpenedArchive = true;
   }
   return enqueueOp(async () => {
     if (!player) {
@@ -282,11 +265,21 @@ function openFromHost(kind, base64Data) {
         showHostError("File exceeds the 4 MB maximum skin size.");
         return false;
       }
+      if (filename && typeof File === "function") {
+        return await player.loadSkinFile(
+          new File([/** @type {BlobPart} */ (bytes)], filename),
+        );
+      }
       return await player.loadSkinBytes(bytes);
     }
     if (bytes.length > MAX_FILE_BYTES) {
       showHostError("File exceeds the 512 KB maximum archive size.");
       return false;
+    }
+    if (filename && typeof File === "function") {
+      return await player.loadFile(
+        new File([/** @type {BlobPart} */ (bytes)], filename),
+      );
     }
     const ok = await player.loadArchiveBytes(bytes);
     if (ok) {

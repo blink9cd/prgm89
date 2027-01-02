@@ -164,8 +164,12 @@ export function createSessionController(refs, host) {
   function upsertCatalogItem(item) {
     if (item.kind === "game") {
       const next = [...host.getGames()];
-      const idx = next.findIndex((g) => g.name === item.name);
-      const entry = { name: item.name, bytes: item.bytes };
+      const hasUrlMatch = next.some(
+        (g) => g.name === item.name && Boolean(g.url),
+      );
+      const label = hasUrlMatch ? `${item.name} (local)` : item.name;
+      const idx = next.findIndex((g) => g.name === label && !g.url);
+      const entry = { name: label, bytes: item.bytes };
       if (idx >= 0) {
         next[idx] = entry;
       } else {
@@ -248,8 +252,12 @@ export function createSessionController(refs, host) {
     let skinsChanged = false;
     for (const item of items) {
       if (item.kind === "game") {
-        if (!games.some((g) => g.name === item.name)) {
-          games.push({ name: item.name, bytes: item.bytes });
+        const hasUrlMatch = games.some(
+          (g) => g.name === item.name && Boolean(g.url),
+        );
+        const label = hasUrlMatch ? `${item.name} (local)` : item.name;
+        if (!games.some((g) => g.name === label && !g.url)) {
+          games.push({ name: label, bytes: item.bytes });
           gamesChanged = true;
         }
       } else {
@@ -336,6 +344,7 @@ export function createSessionController(refs, host) {
     if (ok) {
       host.setControlsHint("");
       if (file.name) {
+        upsertCatalogItem({ kind: "game", name: file.name, bytes });
         setPendingLibraryItem("game", file.name, bytes);
       }
     }

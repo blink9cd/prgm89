@@ -19,7 +19,9 @@ import {
 } from "./dom.js";
 import { wirePlayerEvents } from "./events.js";
 import { exportLcdPng } from "./export_png.js";
+import { createIdleSplashAnimator } from "./idle_screen.js";
 import { renderInspectorPanel } from "./inspector_panel.js";
+import { isErrorRecoveryKey } from "./keymap.js";
 import {
   createFrameTiming,
   formatRuntimeError,
@@ -61,11 +63,12 @@ export function createPlayerClass(BaseElement) {
     /** @type {GameCatalogItem[]} */ #games = [];
     /** @type {string} */ #sourceText = "";
     /** @type {boolean} */ #paused = false;
+    /** @type {boolean} */ #inErrorState = false;
     /** @type {number | null} */ #rafId = null;
-    /** @type {import("./loader.js").FrameTimingState} */ #timing =
-      createFrameTiming();
+    /** @type {ReturnType<typeof createIdleSplashAnimator>} */ #idleAnim;
+    #timing = createFrameTiming();
     /** @type {StepStatus | null} */ #waitStatus = null;
-    /** @type {number} */ #archiveLoadSeq = 0;
+    #archiveLoadSeq = 0;
     /** @type {ReturnType<typeof wirePlayerEvents> | null} */ #events = null;
     /** @type {import("./export_png.js").ExportPngHook | null} */ onExportPng =
       null;
@@ -74,19 +77,22 @@ export function createPlayerClass(BaseElement) {
 
     constructor() {
       super();
-      this.#refs = buildPlayerDom(
-        this.attachShadow({ mode: "open" }),
-        PLAYER_STYLESHEET_URLS,
-      );
+      const shadow = this.attachShadow({ mode: "open" });
+      this.#refs = buildPlayerDom(shadow, PLAYER_STYLESHEET_URLS);
       this.#skinCtrl = createSkinController(this.#refs, this.#syncSkin);
+      const getView = () => this.#getView();
+      this.#idleAnim = createIdleSplashAnimator(getView, (frame) => {
+        this.#adapter?.render(frame);
+        this.#skinCtrl.renderLcd();
+      });
       this.#display = createDisplayState(
         this.#refs,
         this.#skinCtrl,
-        () => this.#getView(),
+        getView,
         () => this.#adapter,
       );
       this.#session = createSessionController(this.#refs, {
-        getView: () => this.#getView(),
+        getView,
         getActiveBackend: () => this.#activeBackend,
         getNativeSaveHook: () => this.onSaveToLibrary,
         getGames: () => this.#games,
@@ -100,7 +106,7 @@ export function createPlayerClass(BaseElement) {
         isSkinLoadCurrent: (seq) => this.#skinCtrl.isSkinLoadCurrent(seq),
         loadArchiveBytes: (b, e) => this.#applyArchiveBytes(b, e),
         loadSkinLocalBytes: (b, n, s) =>
-          this.#skinCtrl.loadLocalBytes(b, n, this.#getView(), this.#onSkin, s),
+          this.#skinCtrl.loadLocalBytes(b, n, getView(), this.#onSkin, s),
         syncGameValue: () => this.#events?.syncGameValue(),
         syncSkinValue: this.#syncSkin,
         setControlsHint: (t) => this.setControlsHint(t),
@@ -108,88 +114,71 @@ export function createPlayerClass(BaseElement) {
       });
     }
 
-    /** @returns {GameCatalogItem[]} */
-    get games() {
+    /** @returns {GameCatalogItem[]} */ get games() {
       return this.#games;
     }
-
-    /** @param {GameCatalogItem[]} list */
-    set games(list) {
+    /** @param {GameCatalogItem[]} list */ set games(list) {
       this.#games = Array.isArray(list) ? [...list] : [];
       renderGameOptions(this.#refs.gameSelect, this.#games);
       this.#events?.syncGameValue();
     }
-
-    /** @returns {SkinCatalogItem[]} */
-    get skins() {
+    /** @returns {SkinCatalogItem[]} */ get skins() {
       return this.#skinCtrl.getSkins();
     }
-
-    /** @param {SkinCatalogItem[]} list */
-    set skins(list) {
+    /** @param {SkinCatalogItem[]} list */ set skins(list) {
       this.#skinCtrl.setSkins(list);
       this.#restoreSavedSkin();
     }
-
-    /** @param {RuntimeBackend} backend */
-    registerBackend(backend) {
+    /** @param {RuntimeBackend} backend */ registerBackend(backend) {
       this.#backends.unshift(backend);
     }
 
-    /** @returns {import("./prefs.js").SpeedMode} */
-    getSpeed() {
+    /** @returns {import("./prefs.js").SpeedMode} */ getSpeed() {
       return this.#display.getSpeed();
     }
-    /** @param {string} mode */
-    setSpeed(mode) {
+    /** @param {string} mode */ setSpeed(mode) {
       this.#display.setSpeed(mode);
     }
-    /** @returns {import("../display/canvas.js").PaletteName} */
-    getPalette() {
+    /** @returns {import("../display/canvas.js").PaletteName} */ getPalette() {
       return this.#display.getPalette();
     }
-    /** @param {string} name */
-    setPalette(name) {
+    /** @param {string} name */ setPalette(name) {
       this.#display.setPalette(name);
     }
-    /** @returns {boolean} */
-    getGrid() {
+    /** @returns {"cropped" | "full"} */ getSkinFraming() {
+      return this.#display.getSkinFraming();
+    }
+    /** @param {string} mode */ setSkinFraming(mode) {
+      this.#display.setSkinFraming(mode);
+    }
+    /** @returns {boolean} */ getGrid() {
       return this.#display.getGrid();
     }
-    /** @param {boolean} enabled */
-    setGrid(enabled) {
+    /** @param {boolean} enabled */ setGrid(enabled) {
       this.#display.setGrid(enabled);
     }
-    /** @returns {number} */
-    getContrast() {
+    /** @returns {number} */ getContrast() {
       return this.#display.getContrast();
     }
-    /** @param {number} level */
-    setContrast(level) {
+    /** @param {number} level */ setContrast(level) {
       this.#display.setContrast(level);
     }
-    /** @param {number} delta @returns {number} */
-    adjustContrast(delta) {
+    /** @param {number} delta @returns {number} */ adjustContrast(delta) {
       return this.#display.adjustContrast(delta);
     }
-    /** @returns {boolean} */
-    isPaused() {
+    /** @returns {boolean} */ isPaused() {
       return this.#paused;
     }
-    /** @returns {boolean} */
-    quickSave() {
+    /** @returns {boolean} */ quickSave() {
       return this.#session.quickSave();
     }
-    /** @returns {boolean} */
-    quickLoad() {
+    /** @returns {boolean} */ quickLoad() {
       return this.#session.quickLoad();
     }
-    /** @returns {Promise<boolean>} */
-    keepInLibrary() {
+    /** @returns {Promise<boolean>} */ keepInLibrary() {
       return this.#session.keepInLibrary();
     }
-    /** @returns {Promise<number>} */
-    restoreLibrary() {
+    /** @returns {Promise<number>} */ restoreLibrary() {
       return this.#session.restoreLibrary();
     }
 
@@ -201,7 +190,7 @@ export function createPlayerClass(BaseElement) {
       this.#refs.pauseBtn.setAttribute("aria-pressed", String(this.#paused));
       if (this.#paused) this.#stopLoop();
       else if (wasPaused && this.#activeBackend && !this.#rafId) {
-        if (!this.#waitStatus) this.#scheduleLoop();
+        if (!this.#waitStatus && !this.#inErrorState) this.#scheduleLoop();
       }
     }
 
@@ -209,11 +198,11 @@ export function createPlayerClass(BaseElement) {
     setControlsHint(text) {
       setControlsHintText(this.#refs.controlsHint, text);
     }
-
     /** @returns {Promise<boolean>} */
     exportPng() {
+      const c = this.#refs.canvas;
       return exportLcdPng(
-        this.#refs.canvas,
+        c,
         this.ownerDocument,
         this.#getView(),
         undefined,
@@ -223,36 +212,36 @@ export function createPlayerClass(BaseElement) {
 
     connectedCallback() {
       if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
+      const view = this.#getView();
       if (!this.#events) {
         this.#display.loadFromStorage(
           this.hasAttribute("speed"),
           this.hasAttribute("palette"),
         );
       }
-      if (!this.#adapter) {
-        this.#adapter = createCanvasAdapter(
-          this.#refs.canvas,
-          this.#display.getAdapterOptions(),
-        );
-      }
-      this.#skinCtrl.ensureRenderer(this.#getView());
+      this.#adapter ??= createCanvasAdapter(
+        this.#refs.canvas,
+        this.#display.getAdapterOptions(),
+      );
+      this.#skinCtrl.ensureRenderer(view);
       if (!this.#events) {
+        const be = () => /** @type {RuntimeBackend} */ (this.#activeBackend);
         this.#events = wirePlayerEvents(this, this.#refs, {
-          toggleSpeed: () => this.#display.cycleSpeed(),
-          togglePalette: () => this.#display.togglePalette(),
+          setSpeed: (mode) => this.#display.setSpeed(mode),
+          setPalette: (name) => this.#display.setPalette(name),
+          setSkinFraming: (mode) => this.#display.setSkinFraming(mode),
+          toggleSkinFraming: () => this.#display.toggleSkinFraming(),
           toggleGrid: () => this.setGrid(!this.getGrid()),
           togglePause: () => this.setPaused(!this.#paused),
           adjustContrast: (delta) => this.adjustContrast(delta),
           onInspectorOpen: () => this.#refreshInspector(),
           onSkinSelected: (name) => this.#display.setSavedSkinName(name),
-          selectToolbar: (l) => {
-            /** @type {RuntimeBackend} */ (this.#activeBackend).selectToolbar(
-              l,
-            );
+          selectToolbar: (label) => {
+            be().selectToolbar(label);
             this.#resumeAfterUi();
           },
-          selectPopup: (i) => {
-            /** @type {RuntimeBackend} */ (this.#activeBackend).selectPopup(i);
+          selectPopup: (index) => {
+            be().selectPopup(index);
             this.#resumeAfterUi();
           },
           getAdapter: () => /** @type {CanvasAdapter} */ (this.#adapter),
@@ -263,13 +252,17 @@ export function createPlayerClass(BaseElement) {
         });
       }
       this.#restoreSavedSkin();
-      const catalogUrl = this.getAttribute("data-catalog");
-      void (catalogUrl ? this.loadCatalog(catalogUrl) : this.restoreLibrary());
+      this.#refs.shell.setAttribute("data-idle", "true");
+      this.#renderFrame();
+      if (!this.#activeBackend) this.#idleAnim.start();
+      const cat = this.getAttribute("data-catalog");
+      void (cat ? this.loadCatalog(cat) : this.restoreLibrary());
     }
 
     disconnectedCallback() {
       this.#archiveLoadSeq += 1;
       this.#session.cancelCatalogLoad();
+      this.#idleAnim.stop();
       this.#stopLoop();
       this.#events?.dispose();
       this.#events = null;
@@ -279,6 +272,8 @@ export function createPlayerClass(BaseElement) {
       for (const backend of this.#backends) backend.dispose();
       this.#activeBackend = null;
       this.#waitStatus = null;
+      this.#inErrorState = false;
+      clearStatusBanner(this.#refs.statusBanner);
     }
 
     /** @param {string} name @param {string | null} oldValue @param {string | null} newValue */
@@ -301,21 +296,25 @@ export function createPlayerClass(BaseElement) {
     #applyArchiveBytes(bytes, entryName) {
       const res = unpackAndResolveArchive(bytes, this.#backends, entryName);
       if (!res.ok) {
+        this.#inErrorState = false;
         if (!this.#activeBackend && res.sourceText !== undefined) {
           this.#sourceText = res.sourceText;
         }
         this.#refreshInspector();
-        this.#setBanner(res.message, res.level);
+        setStatusBanner(this.#refs.statusBanner, res.message, res.level);
         return false;
       }
       const loaded = res.backend.load(res.unpacked, res.entry);
       if (!loaded.ok) {
-        this.#setBanner(`Load error: ${loaded.error.message}`, "error");
+        this.#inErrorState = false;
+        const msg = `Load error: ${loaded.error.message}`;
+        setStatusBanner(this.#refs.statusBanner, msg, "error");
         return false;
       }
       this.#stopLoop();
       this.#waitStatus = null;
       this.#activeBackend = res.backend;
+      this.#refs.shell.removeAttribute("data-idle");
       this.#sourceText = res.backend.getSourceText?.() || res.sourceText;
       this.#session.clearPendingLibrary();
       this.#startExecution();
@@ -355,45 +354,45 @@ export function createPlayerClass(BaseElement) {
     loadCatalog(url) {
       return this.#session.loadCatalog(url);
     }
-
     /** Reset the active backend execution state and resume stepping. */
     reset() {
       if (!this.#activeBackend) return;
       this.#stopLoop();
+      this.#events?.clearModifier();
       this.#waitStatus = null;
       this.#activeBackend.reset();
       this.#startExecution();
     }
-
     /** Clear persisted save state for the active backend and reset execution. */
     resetSave() {
       if (!this.#activeBackend) return;
       this.#activeBackend.resetSave();
       this.reset();
-      this.#setBanner("Saved program data cleared.", "info");
+      const msg = "Saved program data cleared.";
+      setStatusBanner(this.#refs.statusBanner, msg, "info");
     }
-
     /** @param {number} keycode */
     sendKey(keycode) {
       if (!this.#activeBackend) return;
+      if (this.#inErrorState) {
+        if (isErrorRecoveryKey(keycode)) this.#recoverFromError();
+        return;
+      }
       const wasWaiting = this.#waitStatus !== null;
       this.#activeBackend.sendKey(keycode);
       const status = wasWaiting ? this.#activeBackend.step(0) : null;
       this.#renderFrame();
-      if (status) {
-        this.#applyStepStatus(status);
-      }
+      if (status) this.#applyStepStatus(status);
     }
-
     /** Advance the active backend by one animation frame budget and render. */
     stepFrame() {
       this.#rafId = null;
       if (!this.#activeBackend || this.#paused) return;
-      const view = this.#getView();
+      const now = () => this.#getView().performance.now();
       const status = stepWithBudget(
         this.#activeBackend,
         this.#display.getSpeed(),
-        () => view.performance.now(),
+        now,
         this.#timing,
       );
       if (this.#timing.didStep) {
@@ -407,18 +406,25 @@ export function createPlayerClass(BaseElement) {
     #applyStepStatus(status) {
       if (status.state === "running") {
         this.#waitStatus = null;
+        this.#inErrorState = false;
         if (!this.#paused) this.#scheduleLoop();
         return;
       }
       resetFrameTiming(this.#timing);
       this.#waitStatus = status.state.startsWith("waiting_") ? status : null;
+      this.#inErrorState = status.state === "error";
       if (status.state === "error") {
-        this.#setBanner(formatRuntimeError(status.error), "error");
+        const msg = formatRuntimeError(status.error);
+        const onClick = () => this.#recoverFromError();
+        setStatusBanner(this.#refs.statusBanner, msg, "error", {
+          label: "Restart",
+          onClick,
+        });
       }
     }
-    /** @param {string} msg @param {"info" | "warn" | "error"} level */
-    #setBanner(msg, level) {
-      setStatusBanner(this.#refs.statusBanner, msg, level);
+    #recoverFromError() {
+      this.reset();
+      this.focus({ preventScroll: true });
     }
 
     #handleSnapshotRestored() {
@@ -426,14 +432,12 @@ export function createPlayerClass(BaseElement) {
       this.#events?.clearModifier();
       const src = this.#activeBackend?.getSourceText?.();
       if (src !== undefined) this.#sourceText = src;
-      const status = /** @type {RuntimeBackend} */ (this.#activeBackend).step(
-        0,
-      );
+      const be = /** @type {RuntimeBackend} */ (this.#activeBackend);
+      const status = be.step(0);
       this.#renderFrame();
       this.#refreshInspector();
       this.#applyStepStatus(status);
     }
-
     #restoreSavedSkin() {
       if (!this.#events) return;
       this.#display.restoreSavedSkin(
@@ -443,33 +447,30 @@ export function createPlayerClass(BaseElement) {
       );
     }
     #syncSkin = () => this.#events?.syncSkinValue();
-
     #resumeAfterUi() {
       this.#waitStatus = null;
       this.#renderFrame();
       this.#scheduleLoop();
     }
-
     #onSkin = () => {
       this.#session.clearPendingLibrary();
       this.#renderFrame();
       this.focus({ preventScroll: true });
     };
-
     #renderFrame() {
-      if (this.#adapter && this.#activeBackend) {
-        this.#adapter.render(this.#activeBackend.getFramebuffer());
-        this.#skinCtrl.renderLcd();
-      }
+      if (!this.#adapter) return;
+      const pixels = this.#activeBackend
+        ? this.#activeBackend.getFramebuffer()
+        : this.#idleAnim.renderStatic();
+      this.#adapter.render(pixels);
+      this.#skinCtrl.renderLcd();
     }
-
     #scheduleLoop() {
       this.#stopLoop(false);
       const view = this.#getView();
       this.#timing.lastFrameMs ??= view.performance.now();
       this.#rafId = view.requestAnimationFrame(() => this.stepFrame());
     }
-
     /** @param {boolean} [resetTiming] */
     #stopLoop(resetTiming = true) {
       if (this.#rafId !== null) {
@@ -478,21 +479,20 @@ export function createPlayerClass(BaseElement) {
       }
       if (resetTiming) resetFrameTiming(this.#timing);
     }
-
     #refreshInspector() {
       if (this.#refs.sourceDrawer.hidden) return;
       const dbg = this.#activeBackend?.getDebugState?.() ?? null;
       renderInspectorPanel(this.#refs, this.#sourceText, dbg);
     }
-
     #startExecution() {
+      this.#idleAnim.stop();
+      this.#inErrorState = false;
       clearStatusBanner(this.#refs.statusBanner);
       this.#renderFrame();
       this.#refreshInspector();
       this.setPaused(false);
       this.#scheduleLoop();
     }
-
     #getView() {
       return /** @type {Window} */ (this.ownerDocument.defaultView);
     }

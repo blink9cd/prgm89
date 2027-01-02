@@ -172,6 +172,49 @@ class TestMacAppHardening(unittest.TestCase):
             self.assertEqual(parsed["Prgm89SupportDir"], str(rel_support.resolve()))
             self.assertTrue(Path(parsed["Prgm89SupportDir"]).is_absolute())
 
+    def test_copy_matching_files_skips_symlinks_and_enforces_size_and_dest(
+        self,
+    ) -> None:
+        """copy_matching_files skips source symlinks, refuses symlink dests, and caps size."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            dst = root / "dst"
+            outside = root / "secret.89p"
+            src.mkdir()
+            dst.mkdir()
+            outside.write_bytes(b"secret")
+            (src / "ok.89p").write_bytes(b"ok")
+            (src / "link.89p").symlink_to(outside)
+
+            copied = mac_app.copy_matching_files(
+                src, dst, frozenset({".89p"}), "Games", mac_app.BuildError, max_bytes=16
+            )
+            self.assertEqual(copied, 1)
+            self.assertTrue((dst / "ok.89p").is_file())
+            self.assertFalse((dst / "link.89p").exists())
+
+            # Oversized source file raises BuildError
+            (src / "big.89p").write_bytes(b"x" * 32)
+            with self.assertRaises(mac_app.BuildError):
+                mac_app.copy_matching_files(
+                    src,
+                    dst,
+                    frozenset({".89p"}),
+                    "Games",
+                    mac_app.BuildError,
+                    max_bytes=16,
+                )
+            (src / "big.89p").unlink()
+
+            # Pre-existing symlink at destination raises BuildError
+            (dst / "ok.89p").unlink()
+            (dst / "ok.89p").symlink_to(outside)
+            with self.assertRaises(mac_app.BuildError):
+                mac_app.copy_matching_files(
+                    src, dst, frozenset({".89p"}), "Games", mac_app.BuildError
+                )
+
 
 if __name__ == "__main__":  # pragma: no cover - direct test invocation
     unittest.main()

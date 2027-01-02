@@ -57,6 +57,8 @@ describe("3D tactile .skn button press rendering and pointer/keyboard timing", (
       right: 280,
       bottom: 580,
     };
+    renderer.setFraming("full");
+    assert.equal(renderer.getFraming(), "full");
     renderer.setSkin(
       /** @type {any} */ ({
         width: 320,
@@ -153,6 +155,7 @@ describe("3D tactile .skn button press rendering and pointer/keyboard timing", (
         h.document.createElement("prgm89-player")
       );
       h.document.body.appendChild(player);
+      player.setSkinFraming("full");
       assert.equal(await player.loadSkinBytes(skinBytes), true);
       const skinCanvas = player.shadowRoot.querySelector(".prgm89-skin-canvas");
       skinCanvas.getBoundingClientRect = () =>

@@ -14,15 +14,32 @@ export const PREFS_STORAGE_KEY = "prgm89:v1:prefs";
  */
 
 /**
+ * External `.skn` framing mode (`"cropped"` or `"full"`).
+ *
+ * @typedef {"cropped" | "full"} SkinFramingMode
+ */
+
+/**
  * Persisted player UI preferences.
  *
  * @typedef {object} PlayerPrefs
  * @property {SpeedMode} speed - Execution speed mode.
  * @property {"classic" | "highContrast"} palette - LCD color palette.
  * @property {string} skinName - Selected catalog skin name, or `""` for built-in.
+ * @property {SkinFramingMode} skinFraming - Cropped or full-body `.skn` framing.
  * @property {boolean} grid - Whether the 3x Retina LCD micro-grid is enabled.
  * @property {number} contrast - Integer LCD contrast level (`-3..+3`).
  */
+
+/**
+ * Normalize an arbitrary framing value to `"cropped"` or `"full"`.
+ *
+ * @param {unknown} value - Raw framing preference.
+ * @returns {SkinFramingMode}
+ */
+export function normalizeSkinFraming(value) {
+  return value === "full" ? "full" : "cropped";
+}
 
 /** Display labels for each {@link SpeedMode}. */
 export const SPEED_LABELS = Object.freeze({
@@ -41,18 +58,6 @@ export function normalizeSpeedMode(value) {
   if (value === "fast" || value === "turbo") {
     return value;
   }
-  return "authentic";
-}
-
-/**
- * Return the next speed mode in the `Authentic -> Fast -> Turbo` cycle.
- *
- * @param {SpeedMode} current - Active speed mode.
- * @returns {SpeedMode}
- */
-export function nextSpeedMode(current) {
-  if (current === "authentic") return "fast";
-  if (current === "fast") return "turbo";
   return "authentic";
 }
 
@@ -95,6 +100,7 @@ export function loadPlayerPrefs(storage) {
     speed: "authentic",
     palette: "classic",
     skinName: "",
+    skinFraming: "cropped",
     grid: false,
     contrast: 0,
   };
@@ -120,6 +126,7 @@ export function loadPlayerPrefs(storage) {
       speed: normalizeSpeedMode(parsed.speed),
       palette: parsed.palette === "highContrast" ? "highContrast" : "classic",
       skinName: typeof parsed.skinName === "string" ? parsed.skinName : "",
+      skinFraming: normalizeSkinFraming(parsed.skinFraming),
       grid: parsed.grid === true,
       contrast: normalizeContrast(parsed.contrast),
     };
@@ -146,6 +153,7 @@ export function savePlayerPrefs(storage, prefs) {
         speed: prefs.speed,
         palette: prefs.palette,
         skinName: prefs.skinName,
+        skinFraming: normalizeSkinFraming(prefs.skinFraming),
         grid: Boolean(prefs.grid),
         contrast: normalizeContrast(prefs.contrast),
       }),

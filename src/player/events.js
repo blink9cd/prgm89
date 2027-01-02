@@ -54,8 +54,10 @@ import {
  * Private callback hooks supplied by `Prgm89PlayerElement` to {@link wirePlayerEvents}.
  *
  * @typedef {object} PlayerEventHandlers
- * @property {() => void} toggleSpeed
- * @property {() => void} togglePalette
+ * @property {(mode: string) => void} setSpeed
+ * @property {(name: string) => void} setPalette
+ * @property {(mode: string) => void} setSkinFraming
+ * @property {() => void} toggleSkinFraming
  * @property {() => void} toggleGrid
  * @property {() => void} togglePause
  * @property {(delta: number) => number} adjustContrast
@@ -165,9 +167,9 @@ export function wirePlayerEvents(host, refs, handlers) {
     resetArmed = false;
     refs.resetSaveBtn.textContent = "Reset Save";
     refs.resetSaveBtn.classList.remove("prgm89-btn-armed");
-    if (refs.statusBanner.textContent === RESET_ARMED_MSG) {
+    const statusEl = refs.statusBanner.querySelector(".prgm89-status-text");
+    if (statusEl?.textContent === RESET_ARMED_MSG)
       clearStatusBanner(refs.statusBanner);
-    }
   }
 
   /** @param {number} keycode */
@@ -245,22 +247,64 @@ export function wirePlayerEvents(host, refs, handlers) {
     if (file) void host.loadSkinFile(file);
   });
 
-  on(refs.speedBtn, "click", () => handlers.toggleSpeed());
-  on(refs.toolsBtn, "click", () => {
-    const nextOpen = refs.toolsDrawer.hidden;
-    refs.toolsDrawer.hidden = !nextOpen;
-    refs.toolsBtn.setAttribute("aria-expanded", String(nextOpen));
+  on(refs.speedSelect, "change", () =>
+    handlers.setSpeed(refs.speedSelect.value),
+  );
+  on(refs.paletteSelect, "change", () =>
+    handlers.setPalette(refs.paletteSelect.value),
+  );
+  on(refs.skinFramingSelect, "change", () =>
+    handlers.setSkinFraming(refs.skinFramingSelect.value),
+  );
+  on(refs.cropBtn, "click", () => handlers.toggleSkinFraming());
+
+  const setPopover = (
+    /** @type {HTMLElement} */ panel,
+    /** @type {HTMLButtonElement} */ btn,
+    /** @type {boolean} */ open,
+  ) => {
+    panel.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  /** @param {boolean} open */
+  const setToolsOpen = (open) => {
+    if (open && !refs.sourceDrawer.hidden) setSourceOpen(false);
+    setPopover(refs.toolsDrawer, refs.toolsBtn, open);
+  };
+  /** @param {boolean} open */
+  const setSourceOpen = (open) => {
+    if (open && !refs.toolsDrawer.hidden) setToolsOpen(false);
+    setPopover(refs.sourceDrawer, refs.sourceBtn, open);
+    if (open) handlers.onInspectorOpen();
+  };
+  const isHidden = (/** @type {HTMLElement} */ el) => Boolean(el.hidden);
+  on(refs.toolsBtn, "click", () => setToolsOpen(isHidden(refs.toolsDrawer)));
+  on(refs.toolsCloseBtn, "click", () => setToolsOpen(false));
+  on(refs.sourceBtn, "click", () => setSourceOpen(isHidden(refs.sourceDrawer)));
+  on(refs.sourceCloseBtn, "click", () => setSourceOpen(false));
+  on(refs.shell, "click", (/** @type {MouseEvent} */ e) => {
+    if (e.target && refs.utilityBar.contains(/** @type {Node} */ (e.target)))
+      return;
+    if (!refs.toolsDrawer.hidden) setToolsOpen(false);
+    if (!refs.sourceDrawer.hidden) setSourceOpen(false);
   });
-  function toggleHelpPanel() {
-    const nextOpen = refs.helpPanel.hidden;
-    refs.helpPanel.hidden = !nextOpen;
-    refs.helpBtn.setAttribute("aria-expanded", String(nextOpen));
+
+  /** @param {boolean} open */
+  function setHelpOpen(open) {
+    refs.helpBackdrop.hidden = !open;
+    refs.helpPanel.hidden = !open;
+    refs.helpBtn.setAttribute("aria-expanded", String(open));
+    (open ? refs.helpCloseBtn : refs.helpBtn).focus({ preventScroll: true });
   }
+  const toggleHelpPanel = () => setHelpOpen(Boolean(refs.helpPanel.hidden));
   on(refs.helpBtn, "click", toggleHelpPanel);
+  on(refs.helpCloseBtn, "click", () => setHelpOpen(false));
+  on(refs.helpBackdrop, "click", (/** @type {MouseEvent} */ event) => {
+    if (event.target === refs.helpBackdrop) setHelpOpen(false);
+  });
   on(refs.keepLibraryBtn, "click", () => void host.keepInLibrary());
   on(refs.quickSaveBtn, "click", () => host.quickSave());
   on(refs.quickLoadBtn, "click", () => host.quickLoad());
-  on(refs.paletteBtn, "click", () => handlers.togglePalette());
   on(refs.gridBtn, "click", () => handlers.toggleGrid());
   on(refs.contrastDecBtn, "click", () => handlers.adjustContrast(-1));
   on(refs.contrastIncBtn, "click", () => handlers.adjustContrast(1));
@@ -290,13 +334,6 @@ export function wirePlayerEvents(host, refs, handlers) {
 
   on(refs.resetSaveBtn, "blur", () => {
     if (resetArmed) disarmResetSave();
-  });
-
-  on(refs.sourceBtn, "click", () => {
-    const nextOpen = refs.sourceDrawer.hidden;
-    refs.sourceDrawer.hidden = !nextOpen;
-    refs.sourceBtn.setAttribute("aria-expanded", String(nextOpen));
-    if (nextOpen) handlers.onInspectorOpen();
   });
 
   on(refs.numpadToggle, "click", () => {
@@ -362,37 +399,29 @@ export function wirePlayerEvents(host, refs, handlers) {
       .hitTest(event.clientX, event.clientY);
     refs.skinCanvas.classList.toggle("prgm89-skin-hit", hit !== null);
   });
-
   on(refs.skinCanvas, "pointerdown", (/** @type {PointerEvent} */ event) => {
     const hit = handlers
       .getSkinRenderer()
       .hitTest(event.clientX, event.clientY);
-    if (hit?.kind === "key") {
+    if (hit?.kind === "key")
       handlers.getSkinController().pressKeyRect(hit.rect);
-    }
   });
-
-  on(refs.skinCanvas, "pointerup", () => {
-    handlers.getSkinController().releaseKey();
-  });
-
-  on(refs.skinCanvas, "pointercancel", () => {
-    handlers.getSkinController().releaseKey();
-  });
-
+  on(refs.skinCanvas, "pointerup", () =>
+    handlers.getSkinController().releaseKey(),
+  );
+  on(refs.skinCanvas, "pointercancel", () =>
+    handlers.getSkinController().releaseKey(),
+  );
   on(refs.skinCanvas, "pointerleave", () => {
     refs.skinCanvas.classList.remove("prgm89-skin-hit");
     handlers.getSkinController().releaseKey();
   });
-
   on(refs.skinCanvas, "click", (/** @type {MouseEvent} */ event) => {
     host.focus({ preventScroll: true });
     const hit = handlers
       .getSkinRenderer()
       .hitTest(event.clientX, event.clientY);
-    if (!hit) {
-      return;
-    }
+    if (!hit) return;
     if (hit.kind === "lcd") {
       dispatchLcdPoint(hit.point, handlers.getWaitStatus(), lcdActions);
     } else {
@@ -406,6 +435,23 @@ export function wirePlayerEvents(host, refs, handlers) {
       Boolean(host.shadowRoot?.activeElement);
     if (!focused || isTextInputTarget(event) || isButtonActivationKey(event)) {
       return;
+    }
+    if (event.key === "Escape") {
+      if (!refs.helpPanel.hidden) {
+        event.preventDefault();
+        setHelpOpen(false);
+        return;
+      }
+      if (!refs.toolsDrawer.hidden) {
+        event.preventDefault();
+        setToolsOpen(false);
+        return;
+      }
+      if (!refs.sourceDrawer.hidden) {
+        event.preventDefault();
+        setSourceOpen(false);
+        return;
+      }
     }
     if (
       event.key === "?" &&

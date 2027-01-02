@@ -32,11 +32,11 @@ Serve the repository root over loopback (required for ES modules and strict CSP)
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8000/samples/index.html` in a browser. The preview boots
-`samples/demo_snake89.89p` automatically on the 160x100 LCD, includes
-`samples/demo_hello.89p` in the game selector, and supports
-**Tools -> Source & Variables**, the virtual keypad drawer, **Tools -> Save PNG**, and
-drag-and-drop loading of any local `.89g`, `.89p`, or `.skn` file.
+Open `http://127.0.0.1:8000/samples/index.html` in a browser. The preview shows the
+idle splash screen with `samples/demo_snake89.89p` and `samples/demo_hello.89p` ready in
+the **Game** dropdown (pass `?game=snake89` to deep-link directly), and supports the
+**Source** inspector popover, the numeric keypad drawer, **Settings (`⚙︎`) -> Save PNG**,
+and drag-and-drop loading of any local `.89g`, `.89p`, or `.skn` file.
 
 ## Zero-Build `<prgm89-player>` Web Embed
 
@@ -71,7 +71,7 @@ URL, and optional controls hint:
   {
     "name": "Snake89 (demo_snake89.89p)",
     "url": "./demo_snake89.89p",
-    "controls": "Arrow keys to steer · ENTER to restart · ESC to end"
+    "controls": "ENTER to start · Arrow keys to steer · ESC to end"
   }
 ]
 ```
@@ -83,10 +83,10 @@ or `"turbo"`).
 ### Visitor Drop-to-Demo Mode and Runtime Skins
 
 Even with no hosted catalog, `<prgm89-player>` works as a self-contained drop-to-demo
-player. Visitors can click **Tools -> Load .89g/.89p** or **Tools -> Load .skn**, or
+player. Visitors can click **Load…** in the toolbar or **Settings (`⚙︎`) -> Load .skn…**, or
 drag and drop any local `.89g`, `.89p`, or TiEmu v2.00 `.skn` file directly onto the
 calculator chassis. Files stay local in the browser with zero server uploads (saved to
-IndexedDB only if you click **Keep in Library**).
+IndexedDB only if you click **Settings (`⚙︎`) -> Keep in Library**).
 
 For programmatic integration, `player.games`, `player.skins`, `player.registerBackend()`,
 and `player.onExportPng` are exposed on the custom element instance.
@@ -96,7 +96,7 @@ and `player.onExportPng` are exposed on the custom element instance.
 An optional macOS 14+ `WKWebView` Dock wrapper (`Prgm89.app`) serves the bundled web
 assets through a custom `prgm89://app/` URL scheme with persistent `localStorage`,
 recursive `--skins-dir` and `--games-dir` import, Finder double-click and drag-and-drop,
-and a native **Tools -> Save PNG** dialog.
+and a native **Settings (`⚙︎`) -> Save PNG** dialog.
 
 Build and install `~/Applications/Prgm89.app` from source (requires macOS 14+, Apple
 Command Line Tools, and Python 3.11+):

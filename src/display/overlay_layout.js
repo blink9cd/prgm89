@@ -8,12 +8,21 @@
  */
 
 import { LCD_W } from "./primitives.js";
+import { wrapSmallProportional } from "./proportional.js";
 
 /**
  * @typedef {import("./overlays.js").DialogSpec} DialogSpec
  * @typedef {import("./overlays.js").PopupSpec} PopupSpec
  * @typedef {import("./overlays.js").ToolbarMenu} ToolbarMenu
  * @typedef {import("./overlays.js").ToolbarSpec} ToolbarSpec
+ */
+
+/**
+ * Single rendered row inside a `Dialog` box after wrapping `Text` items.
+ *
+ * @typedef {object} DialogRow
+ * @property {number} itemIndex - Index into `spec.items`.
+ * @property {string} [textLine] - Wrapped text slice for `type === "text"` items.
  */
 
 /**
@@ -42,7 +51,10 @@ import { LCD_W } from "./primitives.js";
  * @property {number} footerY - Top pixel row of the `<Enter=OK> <ESC=CANCEL>` band.
  * @property {number} firstRowY - Top pixel row of the first visible item.
  * @property {number} maxItems - Maximum number of visible item rows.
- * @property {number} scrollStart - First visible item index.
+ * @property {number} scrollStart - First visible visual row index.
+ * @property {number} totalRows - Total visual rows after wrapping `Text` items.
+ * @property {number} textW - Available text width in pixels (narrower when scrollable).
+ * @property {DialogRow[]} rows - Expanded visual rows matching `totalRows`.
  */
 
 /**
@@ -68,6 +80,34 @@ export const DROPDOWN_W = 62;
 export const DROPDOWN_ROW_H = 8;
 export const DROPDOWN_MAX_ROWS = Math.floor((GRAPH_H - 6) / DROPDOWN_ROW_H);
 export const MAX_TOOLBAR_TABS = 7;
+export const DIALOG_BOX_W = 150;
+export const DIALOG_BOX_X = 5;
+export const DIALOG_TEXT_W = DIALOG_BOX_W - 8;
+
+/**
+ * Expand `spec.items` into visual rows, wrapping overlong `Text` items to fit
+ * within `maxTextW` px.
+ *
+ * @param {DialogSpec} spec - Dialog layout specification.
+ * @param {number} [maxTextW] - Maximum text width in pixels.
+ * @returns {DialogRow[]}
+ */
+export function buildDialogRows(spec, maxTextW = DIALOG_TEXT_W) {
+  /** @type {DialogRow[]} */
+  const rows = [];
+  for (let i = 0; i < spec.items.length; i += 1) {
+    const item = spec.items[i];
+    if (item.type === "text") {
+      const wrapped = wrapSmallProportional(item.text, maxTextW);
+      for (const line of wrapped) {
+        rows.push({ itemIndex: i, textLine: line });
+      }
+    } else {
+      rows.push({ itemIndex: i });
+    }
+  }
+  return rows;
+}
 
 /**
  * Compute proportional tab widths totaling `LCD_W` for visible toolbar menus.
@@ -147,22 +187,36 @@ export function computeToolbarDropdownRect(
  *
  * @param {DialogSpec} spec - Dialog layout specification.
  * @param {number} [focusIndex] - Currently focused item index (defaults to `0`).
+ * @param {number} [scrollOffset] - Explicit visual row scroll offset for scrollable dialogs.
  * @returns {DialogLayout}
  */
-export function computeDialogLayout(spec, focusIndex = 0) {
-  const boxW = 144;
+export function computeDialogLayout(spec, focusIndex = 0, scrollOffset) {
+  const boxW = DIALOG_BOX_W;
   const titleH = spec.title ? 12 : 3;
   const footerH = 12;
   const maxItems = Math.floor((68 - titleH - footerH) / 9);
-  const visibleItems = Math.min(Math.max(spec.items.length, 1), maxItems);
+  let rows = buildDialogRows(spec, DIALOG_TEXT_W);
+  const scrollable = rows.length > maxItems;
+  const textW = scrollable ? DIALOG_TEXT_W - 5 : DIALOG_TEXT_W;
+  if (scrollable) {
+    rows = buildDialogRows(spec, textW);
+  }
+  const visibleItems = Math.min(Math.max(rows.length, 1), maxItems);
   const boxH = Math.min(68, titleH + visibleItems * 9 + footerH + 2);
-  const boxX = 8;
+  const boxX = DIALOG_BOX_X;
   const boxY = TOOLBAR_H + Math.floor((GRAPH_H - boxH) / 2);
-  const clampedFocus =
-    spec.items.length > 0
-      ? Math.max(0, Math.min(focusIndex, spec.items.length - 1))
-      : 0;
-  const scrollStart = Math.max(0, clampedFocus - maxItems + 1);
+  const maxScroll = Math.max(0, rows.length - maxItems);
+  let scrollStart = 0;
+  if (typeof scrollOffset === "number" && Number.isFinite(scrollOffset)) {
+    scrollStart = Math.max(0, Math.min(Math.trunc(scrollOffset), maxScroll));
+  } else if (rows.length > 0) {
+    const clampedFocus = Math.max(
+      0,
+      Math.min(focusIndex, spec.items.length - 1),
+    );
+    const focusRow = rows.findIndex((r) => r.itemIndex === clampedFocus);
+    scrollStart = Math.max(0, focusRow - maxItems + 1);
+  }
   return {
     boxX,
     boxY,
@@ -173,6 +227,9 @@ export function computeDialogLayout(spec, focusIndex = 0) {
     firstRowY: spec.title ? boxY + 14 : boxY + 3,
     maxItems,
     scrollStart,
+    totalRows: rows.length,
+    textW,
+    rows,
   };
 }
 

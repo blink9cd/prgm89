@@ -10,7 +10,11 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { TI89_KEYS, createBasicBackend } from "../src/index.js";
-import { unpackAndResolveArchive } from "../src/player/loader.js";
+import {
+  createFrameTiming,
+  stepWithBudget,
+  unpackAndResolveArchive,
+} from "../src/player/loader.js";
 
 const SNAKE_URL = new URL("../samples/demo_snake89.89p", import.meta.url);
 const AUDIT_CLI = fileURLToPath(
@@ -91,6 +95,7 @@ describe("samples/demo_snake89.89p interactive VM integration", () => {
       lines.length >= 30 && lines.length <= 100,
       `unexpected line count: ${lines.length}`,
     );
+    assert.match(resolved.entry.source, /PxlText "PRESS ENTER"/);
     assert.match(resolved.entry.source, /PxlText "GAME OVER"/);
 
     const rawJson = execFileSync(
@@ -125,22 +130,55 @@ describe("samples/demo_snake89.89p interactive VM integration", () => {
       const loaded = backend.load(resolved.unpacked, resolved.entry);
       assert.equal(loaded.ok, true);
 
-      // Boot: initial border, score text, snake, and food drawn on 160x100 LCD
+      // Boot: title/start screen waits for ENTER without moving or dying
+      stepFrames(backend, 2);
+      const titleFb = backend.getFramebuffer();
+      const titlePixels = new Uint8Array(titleFb.pixels);
+      assert.equal(titleFb.width, 160);
+      assert.equal(titleFb.height, 100);
+      assert.ok(
+        countLitRegion(titlePixels, titleFb.width, 20, 70, 20, 140) > 150,
+        "expected SNAKE89 title/start prompt pixels on LCD",
+      );
+      // Stepping 30 frames without pressing ENTER keeps the title screen unchanged
+      stepFrames(backend, 30);
+      assert.deepEqual(
+        [...backend.getFramebuffer().pixels],
+        [...titlePixels],
+        "expected Snake89 to wait on start screen until ENTER is pressed",
+      );
+
+      // Press ENTER to start playing
+      backend.sendKey(TI89_KEYS.ENTER);
       stepFrames(backend, 2);
       const bootFb = backend.getFramebuffer();
       const bootPixels = new Uint8Array(bootFb.pixels);
-      assert.equal(bootFb.width, 160);
-      assert.equal(bootFb.height, 100);
+      assert.notDeepEqual(
+        [...bootPixels],
+        [...titlePixels],
+        "expected playfield redraw after pressing ENTER on start screen",
+      );
       assert.ok(
         countLitRegion(bootPixels, bootFb.width, 0, 100, 0, 160) > 400,
         "expected playfield border, header, snake, and food pixels on LCD",
       );
 
       // Snake starts at (18, 8) moving right toward initial food at (24, 8):
-      // 6 moves (each takes 3 idle-key yields = 24 polls) -> eats food at (24, 8)
-      stepFrames(backend, 24);
+      // Verify Authentic mode speed: 2.0 seconds of 60Hz frames is enough to
+      // move 6 cells and eat the initial food at (24, 8) (score increments >= 1).
+      const timing = createFrameTiming();
+      let nowMs = 0;
+      for (let f = 0; f < 120; f += 1) {
+        nowMs += 1000 / 60;
+        const st = stepWithBudget(backend, "authentic", () => nowMs, timing);
+        assert.equal(st.state, "running");
+      }
       const afterEatText = backend.getDebugState().line;
       assert.ok(afterEatText !== null);
+      assert.ok(
+        Number(readVarPreview(backend, "sc") ?? "0") >= 1,
+        `expected Snake89 in Authentic mode to eat food within 2s, got sc=${readVarPreview(backend, "sc")}`,
+      );
       // Verify score incremented and snake grew (check pixels in header/playfield changed)
       const eatFb = backend.getFramebuffer();
       assert.notDeepEqual(

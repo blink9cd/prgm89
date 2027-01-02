@@ -1,14 +1,15 @@
 /**
  * Shadow DOM construction helpers for `<prgm89-player>`.
  *
- * Builds the calculator shell, 5-control primary utility bar, grouped Tools
- * drawer, Keyboard Cheat-Sheet (`?`), LCD canvas, virtual keypad, and live
- * Source & Variables inspector using `document.createElement` and `textContent`
- * (zero `innerHTML`, zero inline `<style>`, zero `style` attrs).
+ * Builds the calculator shell, labeled utility bar with pop-out Settings and
+ * Source overlays, Keyboard Cheat-Sheet (`?`), LCD canvas, and authentic TI-89
+ * virtual keypad using `document.createElement` / `createElementNS` and
+ * `textContent` (zero `innerHTML`, zero inline `<style>`, zero `style` attrs).
  */
 
 import { buildInspectorPanel } from "./inspector_panel.js";
-import { TI89_KEYS } from "./keymap.js";
+import { buildKeypad } from "./keypad_dom.js";
+import { buildTexasEmblem } from "./keypad_svg.js";
 import { buildHelpPanel, buildToolsDrawer } from "./tools_drawer.js";
 
 /** Resolved external Shadow DOM stylesheet URLs for `<prgm89-player>`. */
@@ -24,19 +25,26 @@ export const PLAYER_STYLESHEET_URLS = [
  *
  * @typedef {object} PlayerDomRefs
  * @property {HTMLElement} shell - Root focusable container.
+ * @property {HTMLElement} utilityBar - Top utility bar anchoring pop-out panels.
  * @property {HTMLSelectElement} gameSelect - Game catalog `<select>`.
  * @property {HTMLSelectElement} skinSelect - Calculator skin `<select>`.
- * @property {HTMLButtonElement} speedBtn - Authentic / Fast / Turbo toggle button.
- * @property {HTMLButtonElement} toolsBtn - Grouped Tools drawer toggle button.
- * @property {HTMLButtonElement} helpBtn - Keyboard Cheat-Sheet (`?`) toggle button.
- * @property {HTMLElement} toolsDrawer - Collapsible grouped Tools drawer.
- * @property {HTMLElement} helpPanel - Collapsible Keyboard Cheat-Sheet panel.
+ * @property {HTMLSelectElement} speedSelect - Execution speed `<select>`.
  * @property {HTMLInputElement} fileInput - Hidden archive file picker `<input>`.
- * @property {HTMLButtonElement} loadBtn - Visible button triggering archive picker.
+ * @property {HTMLButtonElement} loadBtn - Top-level Load button.
+ * @property {HTMLButtonElement} sourceBtn - Top-level Source & Variables toggle.
+ * @property {HTMLButtonElement} cropBtn - Quick Cropped / Full Body skin toggle.
+ * @property {HTMLButtonElement} toolsBtn - Settings popover toggle button.
+ * @property {HTMLButtonElement} helpBtn - Keyboard Cheat-Sheet (`?`) toggle button.
+ * @property {HTMLElement} toolsDrawer - Floating Settings popover.
+ * @property {HTMLButtonElement} toolsCloseBtn - Close button inside Settings popover.
+ * @property {HTMLElement} helpBackdrop - Fixed modal backdrop for Keyboard Cheat-Sheet.
+ * @property {HTMLElement} helpPanel - Closable Keyboard Cheat-Sheet modal dialog.
+ * @property {HTMLButtonElement} helpCloseBtn - Close button inside Keyboard Cheat-Sheet.
  * @property {HTMLInputElement} skinFileInput - Hidden `.skn` file picker `<input>`.
  * @property {HTMLButtonElement} loadSkinBtn - Visible button triggering `.skn` picker.
  * @property {HTMLButtonElement} keepLibraryBtn - Keep local file in Library button.
- * @property {HTMLButtonElement} paletteBtn - Classic / High Contrast toggle button.
+ * @property {HTMLSelectElement} paletteSelect - Classic LCD / High Contrast `<select>`.
+ * @property {HTMLSelectElement} skinFramingSelect - Cropped / Full Body `<select>`.
  * @property {HTMLButtonElement} gridBtn - Retina LCD micro-grid toggle button.
  * @property {HTMLButtonElement} contrastDecBtn - Contrast decrease button.
  * @property {HTMLElement} contrastVal - Contrast level readout.
@@ -47,17 +55,17 @@ export const PLAYER_STYLESHEET_URLS = [
  * @property {HTMLButtonElement} resetBtn - Reset execution button.
  * @property {HTMLButtonElement} resetSaveBtn - Clear saved folder state button.
  * @property {HTMLButtonElement} savePngBtn - Export 3x LCD PNG screenshot button.
- * @property {HTMLButtonElement} sourceBtn - Collapsible Source & Variables toggle.
- * @property {HTMLElement} statusBanner - Accessible `aria-live="polite"` banner.
+ * @property {HTMLElement} statusBanner - Status banner holding the persistent `aria-live="polite"` text span and optional action button.
  * @property {HTMLElement} controlsHint - Optional one-line controls hint beneath LCD.
  * @property {HTMLElement} chassis - Calculator housing and drag-and-drop zone.
  * @property {HTMLElement} builtinChassis - Built-in TI-89 hardware view container.
  * @property {HTMLElement} skinStage - Active `.skn` canvas stage container.
  * @property {HTMLCanvasElement} canvas - 160x100 TI-89 LCD `<canvas>`.
- * @property {HTMLCanvasElement} skinCanvas - Full-skin composited `<canvas>`.
+ * @property {HTMLCanvasElement} skinCanvas - Skinned composited `<canvas>`.
  * @property {HTMLButtonElement} numpadToggle - Toggle button for numeric keypad.
  * @property {HTMLElement} numpad - Collapsible numeric keypad container.
- * @property {HTMLElement} sourceDrawer - Collapsible inspector container.
+ * @property {HTMLElement} sourceDrawer - Floating Source & Variables popover.
+ * @property {HTMLButtonElement} sourceCloseBtn - Close button inside Source popover.
  * @property {HTMLElement} inspectorMeta - Program / folder / VM state header.
  * @property {HTMLElement} inspectorVars - Live variables table host.
  * @property {HTMLElement} sourceCode - `<pre>` holding detokenized TI-BASIC text.
@@ -85,58 +93,81 @@ function el(doc, tag, className, text) {
 }
 
 /**
- * Create a virtual TI-89 calculator key button with ARIA label and keycode.
- *
- * @param {Document} doc - Owner document.
- * @param {string} label - Visible key cap text.
- * @param {string} ariaLabel - Accessible key label.
- * @param {number} keycode - Authentic TI-89 keycode.
- * @param {string} className - CSS class string.
- * @returns {HTMLButtonElement}
- */
-function makeKeyButton(doc, label, ariaLabel, keycode, className) {
-  const btn = el(doc, "button", className, label);
-  btn.type = "button";
-  btn.setAttribute("aria-label", ariaLabel);
-  btn.setAttribute("data-keycode", String(keycode));
-  return btn;
-}
-
-/**
- * Build the 5-control primary utility bar: Game, Skin, Speed, Tools, Help.
+ * Build the labeled 2-row utility bar: Game, Skin, Load, Speed, Source, Crop, Settings, Help.
  *
  * @param {Document} doc - Owner document.
  */
 function buildUtilityBar(doc) {
   const bar = el(doc, "div", "prgm89-utility-bar");
 
-  const gameSelect = el(doc, "select", "prgm89-game-select");
+  const selectRow = el(doc, "div", "prgm89-bar-row");
+  const gameField = el(doc, "label", "prgm89-field");
+  gameField.appendChild(el(doc, "span", "prgm89-field-label", "Game"));
+  const gameSelect = el(doc, "select", "prgm89-select prgm89-game-select");
   gameSelect.setAttribute("aria-label", "Select game");
   const placeholder = el(doc, "option", "", "Select a game...");
   placeholder.value = "";
   gameSelect.appendChild(placeholder);
+  gameField.appendChild(gameSelect);
 
-  const skinSelect = el(doc, "select", "prgm89-skin-select");
+  const skinField = el(doc, "label", "prgm89-field");
+  skinField.appendChild(el(doc, "span", "prgm89-field-label", "Skin"));
+  const skinSelect = el(doc, "select", "prgm89-select prgm89-skin-select");
   skinSelect.setAttribute("aria-label", "Select calculator skin");
   const builtinSkinOpt = el(doc, "option", "", "Classic (PRGM-89)");
   builtinSkinOpt.value = "";
   skinSelect.appendChild(builtinSkinOpt);
+  skinField.appendChild(skinSelect);
 
-  const speedBtn = el(
-    doc,
-    "button",
-    "prgm89-btn prgm89-speed-btn",
-    "Authentic",
-  );
-  speedBtn.type = "button";
-  speedBtn.setAttribute("aria-pressed", "false");
-  speedBtn.setAttribute("aria-label", "Cycle speed mode");
+  const fileInput = el(doc, "input", "prgm89-file-input");
+  fileInput.type = "file";
+  fileInput.accept = ".89g,.89p,.skn";
+  fileInput.tabIndex = -1;
+  fileInput.setAttribute("aria-hidden", "true");
+  fileInput.setAttribute("aria-label", "Load TI-89 file");
+
+  const loadBtn = el(doc, "button", "prgm89-btn prgm89-load-btn", "Load…");
+  loadBtn.type = "button";
+  loadBtn.setAttribute("aria-label", "Load TI-89 archive or skin file");
+
+  selectRow.append(gameField, fileInput, loadBtn, skinField);
+
+  const actionRow = el(doc, "div", "prgm89-bar-row");
+
+  const speedField = el(doc, "label", "prgm89-field prgm89-speed-field");
+  speedField.appendChild(el(doc, "span", "prgm89-field-label", "Speed"));
+  const speedSelect = el(doc, "select", "prgm89-select prgm89-speed-select");
+  speedSelect.setAttribute("aria-label", "Execution speed");
+  for (const [val, label] of [
+    ["authentic", "Authentic"],
+    ["fast", "Fast"],
+    ["turbo", "Turbo"],
+  ]) {
+    const opt = el(doc, "option", "", label);
+    opt.value = val;
+    speedSelect.appendChild(opt);
+  }
+  speedField.appendChild(speedSelect);
+
+  const sourceBtn = el(doc, "button", "prgm89-btn prgm89-source-btn", "Source");
+  sourceBtn.type = "button";
+  sourceBtn.setAttribute("aria-expanded", "false");
+  sourceBtn.setAttribute("aria-controls", "prgm89-source-drawer");
+  sourceBtn.setAttribute("aria-label", "Toggle source and variables inspector");
+
+  const cropBtn = el(doc, "button", "prgm89-btn prgm89-crop-btn", "Cropped");
+  cropBtn.type = "button";
+  cropBtn.hidden = true;
+  cropBtn.setAttribute("aria-label", "Toggle external skin framing");
+
+  const spacer = el(doc, "span", "prgm89-bar-spacer");
+  spacer.setAttribute("aria-hidden", "true");
 
   const toolsBtn = el(doc, "button", "prgm89-btn prgm89-tools-btn", "⚙\uFE0E");
   toolsBtn.type = "button";
   toolsBtn.setAttribute("aria-expanded", "false");
   toolsBtn.setAttribute("aria-controls", "prgm89-tools-drawer");
-  toolsBtn.setAttribute("aria-label", "Toggle tools drawer");
+  toolsBtn.setAttribute("aria-label", "Toggle settings");
 
   const helpBtn = el(doc, "button", "prgm89-btn prgm89-help-btn", "?");
   helpBtn.type = "button";
@@ -144,161 +175,21 @@ function buildUtilityBar(doc) {
   helpBtn.setAttribute("aria-controls", "prgm89-help-panel");
   helpBtn.setAttribute("aria-label", "Toggle keyboard shortcuts");
 
-  bar.append(gameSelect, skinSelect, speedBtn, toolsBtn, helpBtn);
+  actionRow.append(speedField, sourceBtn, cropBtn, spacer, toolsBtn, helpBtn);
+  bar.append(selectRow, actionRow);
 
-  return { bar, gameSelect, skinSelect, speedBtn, toolsBtn, helpBtn };
-}
-
-/**
- * Build the calculator virtual keypad (F1-F5, D-pad, action keys, numpad).
- *
- * @param {Document} doc - Owner document.
- */
-function buildKeypad(doc) {
-  const fkeyRow = el(doc, "div", "prgm89-fkey-row");
-  fkeyRow.setAttribute("role", "group");
-  fkeyRow.setAttribute("aria-label", "Function keys");
-  /** @type {Array<[string, number]>} */
-  const fkeys = [
-    ["F1", TI89_KEYS.F1],
-    ["F2", TI89_KEYS.F2],
-    ["F3", TI89_KEYS.F3],
-    ["F4", TI89_KEYS.F4],
-    ["F5", TI89_KEYS.F5],
-  ];
-  for (const [label, code] of fkeys) {
-    fkeyRow.appendChild(makeKeyButton(doc, label, label, code, "prgm89-fkey"));
-  }
-
-  const controls = el(doc, "div", "prgm89-controls");
-
-  const actions = el(doc, "div", "prgm89-actions");
-  actions.setAttribute("role", "group");
-  actions.setAttribute("aria-label", "Control keys");
-  /** @type {Array<[string, string, number, string]>} */
-  const controlKeys = [
-    ["2nd", "2nd modifier", TI89_KEYS.SECOND, "prgm89-key prgm89-key-second"],
-    ["shift", "Shift modifier", TI89_KEYS.SHIFT, "prgm89-key prgm89-key-shift"],
-    ["ESC", "Escape", TI89_KEYS.ESC, "prgm89-key prgm89-key-esc"],
-    [
-      "♦",
-      "Diamond modifier",
-      TI89_KEYS.DIAMOND,
-      "prgm89-key prgm89-key-diamond",
-    ],
-    ["alpha", "Alpha modifier", TI89_KEYS.ALPHA, "prgm89-key prgm89-key-alpha"],
-    ["APPS", "Apps", TI89_KEYS.APPS, "prgm89-key prgm89-key-apps"],
-  ];
-  for (const [label, aria, code, cls] of controlKeys) {
-    actions.appendChild(makeKeyButton(doc, label, aria, code, cls));
-  }
-
-  const dpad = el(doc, "div", "prgm89-dpad");
-  dpad.setAttribute("role", "group");
-  dpad.setAttribute("aria-label", "Directional pad");
-  const dpadCenter = el(doc, "span", "prgm89-dpad-center");
-  dpadCenter.setAttribute("aria-hidden", "true");
-  dpad.append(
-    makeKeyButton(doc, "▲", "Up", TI89_KEYS.UP, "prgm89-key prgm89-dpad-up"),
-    makeKeyButton(
-      doc,
-      "◀",
-      "Left",
-      TI89_KEYS.LEFT,
-      "prgm89-key prgm89-dpad-left",
-    ),
-    dpadCenter,
-    makeKeyButton(
-      doc,
-      "▶",
-      "Right",
-      TI89_KEYS.RIGHT,
-      "prgm89-key prgm89-dpad-right",
-    ),
-    makeKeyButton(
-      doc,
-      "▼",
-      "Down",
-      TI89_KEYS.DOWN,
-      "prgm89-key prgm89-dpad-down",
-    ),
-  );
-  controls.append(actions, dpad);
-
-  const actionRow = el(doc, "div", "prgm89-action-row");
-  actionRow.setAttribute("role", "group");
-  actionRow.setAttribute("aria-label", "Action keys");
-  const numpadToggle = el(
-    doc,
-    "button",
-    "prgm89-key prgm89-key-fn prgm89-numpad-toggle",
-    "Keypad",
-  );
-  numpadToggle.type = "button";
-  numpadToggle.setAttribute("aria-expanded", "false");
-  numpadToggle.setAttribute("aria-controls", "prgm89-numpad");
-  numpadToggle.setAttribute("aria-label", "Toggle numeric keypad");
-  actionRow.append(
-    makeKeyButton(
-      doc,
-      "HOME",
-      "Home",
-      TI89_KEYS.HOME,
-      "prgm89-key prgm89-key-fn",
-    ),
-    makeKeyButton(
-      doc,
-      "←",
-      "Backspace",
-      TI89_KEYS.BACKSPACE,
-      "prgm89-key prgm89-key-fn",
-    ),
-    makeKeyButton(
-      doc,
-      "CLEAR",
-      "Clear",
-      TI89_KEYS.CLEAR,
-      "prgm89-key prgm89-key-fn",
-    ),
-    numpadToggle,
-    makeKeyButton(
-      doc,
-      "ENTER",
-      "Enter",
-      TI89_KEYS.ENTER,
-      "prgm89-key prgm89-key-enter",
-    ),
-  );
-
-  const numpad = el(doc, "div", "prgm89-numpad");
-  numpad.id = "prgm89-numpad";
-  numpad.setAttribute("role", "group");
-  numpad.setAttribute("aria-label", "Numeric keypad");
-  numpad.hidden = true;
-  /** @type {Array<[string, string, number, string]>} */
-  const numKeys = [
-    ["7", "7", TI89_KEYS.DIGIT_7, "prgm89-key prgm89-key-digit"],
-    ["8", "8", TI89_KEYS.DIGIT_8, "prgm89-key prgm89-key-digit"],
-    ["9", "9", TI89_KEYS.DIGIT_9, "prgm89-key prgm89-key-digit"],
-    ["/", "Divide", TI89_KEYS.DIVIDE, "prgm89-key prgm89-key-op"],
-    ["4", "4", TI89_KEYS.DIGIT_4, "prgm89-key prgm89-key-digit"],
-    ["5", "5", TI89_KEYS.DIGIT_5, "prgm89-key prgm89-key-digit"],
-    ["6", "6", TI89_KEYS.DIGIT_6, "prgm89-key prgm89-key-digit"],
-    ["*", "Multiply", TI89_KEYS.MULTIPLY, "prgm89-key prgm89-key-op"],
-    ["1", "1", TI89_KEYS.DIGIT_1, "prgm89-key prgm89-key-digit"],
-    ["2", "2", TI89_KEYS.DIGIT_2, "prgm89-key prgm89-key-digit"],
-    ["3", "3", TI89_KEYS.DIGIT_3, "prgm89-key prgm89-key-digit"],
-    ["-", "Subtract", TI89_KEYS.MINUS, "prgm89-key prgm89-key-op"],
-    ["0", "0", TI89_KEYS.DIGIT_0, "prgm89-key prgm89-key-digit"],
-    [".", "Decimal point", TI89_KEYS.DOT, "prgm89-key prgm89-key-digit"],
-    ["(-)", "Negate", TI89_KEYS.NEGATE, "prgm89-key prgm89-key-digit"],
-    ["+", "Add", TI89_KEYS.PLUS, "prgm89-key prgm89-key-op"],
-  ];
-  for (const [label, aria, code, cls] of numKeys) {
-    numpad.appendChild(makeKeyButton(doc, label, aria, code, cls));
-  }
-
-  return { fkeyRow, controls, actionRow, numpadToggle, numpad };
+  return {
+    bar,
+    gameSelect,
+    skinSelect,
+    fileInput,
+    loadBtn,
+    speedSelect,
+    sourceBtn,
+    cropBtn,
+    toolsBtn,
+    helpBtn,
+  };
 }
 
 /**
@@ -323,21 +214,29 @@ export function buildPlayerDom(shadowRoot, stylesheetUrls) {
 
   const util = buildUtilityBar(doc);
   const tools = buildToolsDrawer(doc);
-  const helpPanel = buildHelpPanel(doc);
+  const inspector = buildInspectorPanel(doc);
+  const help = buildHelpPanel(doc);
+
+  // Anchor Settings and Source popovers inside the utility bar (zero layout shift).
+  util.bar.append(tools.toolsDrawer, inspector.sourceDrawer);
 
   const statusBanner = el(doc, "div", "prgm89-status");
-  statusBanner.setAttribute("role", "status");
-  statusBanner.setAttribute("aria-live", "polite");
+  const statusText = el(doc, "span", "prgm89-status-text");
+  statusText.setAttribute("role", "status");
+  statusText.setAttribute("aria-live", "polite");
+  statusBanner.appendChild(statusText);
   statusBanner.hidden = true;
 
   const chassis = el(doc, "div", "prgm89-chassis");
   const builtinChassis = el(doc, "div", "prgm89-builtin-chassis");
   const bezel = el(doc, "div", "prgm89-bezel");
   const brandBar = el(doc, "div", "prgm89-brand-bar");
-  brandBar.append(
+  const brandLeft = el(doc, "div", "prgm89-brand-left");
+  brandLeft.append(
+    buildTexasEmblem(doc),
     el(doc, "span", "prgm89-brand-maker", "PRGM-89"),
-    el(doc, "span", "prgm89-brand-name", "TI-89 BASIC"),
   );
+  brandBar.append(brandLeft, el(doc, "span", "prgm89-brand-name", "TI-89"));
 
   const screenFrame = el(doc, "div", "prgm89-screen-frame");
   const canvas = el(doc, "canvas", "prgm89-lcd");
@@ -349,15 +248,15 @@ export function buildPlayerDom(shadowRoot, stylesheetUrls) {
   const controlsHint = el(doc, "div", "prgm89-controls-hint");
   controlsHint.hidden = true;
 
-  screenFrame.append(canvas);
-  bezel.append(brandBar, screenFrame);
-
   const keypad = buildKeypad(doc);
+  screenFrame.append(canvas);
+  bezel.append(brandBar, screenFrame, keypad.fkeyRow);
+
   builtinChassis.append(
     bezel,
-    keypad.fkeyRow,
     keypad.controls,
     keypad.actionRow,
+    keypad.footerRow,
     keypad.numpad,
   );
 
@@ -370,27 +269,25 @@ export function buildPlayerDom(shadowRoot, stylesheetUrls) {
 
   chassis.append(builtinChassis, skinStage, controlsHint);
 
-  const inspector = buildInspectorPanel(doc);
-
-  shell.append(
-    util.bar,
-    tools.toolsDrawer,
-    helpPanel,
-    statusBanner,
-    chassis,
-    inspector.sourceDrawer,
-  );
+  shell.append(util.bar, statusBanner, chassis, help.helpBackdrop);
   shadowRoot.append(...links, shell);
 
   return {
     shell,
+    utilityBar: util.bar,
     gameSelect: util.gameSelect,
     skinSelect: util.skinSelect,
-    speedBtn: util.speedBtn,
+    speedSelect: util.speedSelect,
+    fileInput: util.fileInput,
+    loadBtn: util.loadBtn,
+    sourceBtn: util.sourceBtn,
+    cropBtn: util.cropBtn,
     toolsBtn: util.toolsBtn,
     helpBtn: util.helpBtn,
     ...tools,
-    helpPanel,
+    helpBackdrop: help.helpBackdrop,
+    helpPanel: help.helpPanel,
+    helpCloseBtn: help.helpCloseBtn,
     statusBanner,
     controlsHint,
     chassis,
@@ -441,10 +338,24 @@ export function renderGameOptions(select, games) {
  * @param {HTMLElement} banner - Status banner element.
  * @param {string} message - Human-readable status message.
  * @param {"info" | "warn" | "error"} level - Visual severity level.
+ * @param {{ label: string, onClick: () => void }} [action] - Optional inline recovery button.
  */
-export function setStatusBanner(banner, message, level) {
+export function setStatusBanner(banner, message, level, action) {
+  const doc = banner.ownerDocument;
   banner.className = `prgm89-status prgm89-status-${level}`;
-  banner.textContent = message;
+  const textSpan = /** @type {HTMLElement} */ (
+    banner.querySelector(".prgm89-status-text")
+  );
+  textSpan.textContent = message;
+  banner.querySelector(".prgm89-status-action-btn")?.remove();
+  if (action) {
+    const btn = doc.createElement("button");
+    btn.type = "button";
+    btn.className = "prgm89-btn prgm89-status-action-btn";
+    btn.textContent = action.label;
+    btn.addEventListener("click", action.onClick);
+    banner.appendChild(btn);
+  }
   banner.hidden = false;
 }
 
@@ -454,7 +365,11 @@ export function setStatusBanner(banner, message, level) {
  * @param {HTMLElement} banner - Status banner element.
  */
 export function clearStatusBanner(banner) {
-  banner.textContent = "";
+  const textSpan = /** @type {HTMLElement} */ (
+    banner.querySelector(".prgm89-status-text")
+  );
+  textSpan.textContent = "";
+  banner.querySelector(".prgm89-status-action-btn")?.remove();
   banner.className = "prgm89-status";
   banner.hidden = true;
 }

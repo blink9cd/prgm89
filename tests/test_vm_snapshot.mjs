@@ -461,6 +461,24 @@ test("BasicBackend importSnapshot rejects corrupt, oversized, and prototype-poll
         selectedIndex: 0,
       },
     },
+    {
+      ...valid,
+      waitState: {
+        kind: "dialog",
+        spec: {
+          title: "T",
+          items: [
+            { type: "text", text: "Hello" },
+            { type: "request", prompt: "X?", targetVar: "x" },
+          ],
+        },
+        state: {
+          focusIndex: 0,
+          scrollOffset: 0,
+          values: [["x", ""]],
+        },
+      },
+    },
     { ...valid, framebuffer: { bad: true } },
     JSON.parse('{"__proto__":{"polluted":true},"version":1}'),
   ];

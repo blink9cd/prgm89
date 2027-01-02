@@ -6,6 +6,8 @@
  * so every keystroke is reflected immediately without external DOM overlays.
  */
 
+import { computeDialogLayout } from "../display/overlay_layout.js";
+
 /**
  * @typedef {import("../backend.js").DialogResult} DialogResult
  * @typedef {import("../display/framebuffer.js").Framebuffer} Framebuffer
@@ -30,6 +32,7 @@
  */
 
 const KEY_ENTER = 13;
+const KEY_NEGATE = 173;
 const KEY_BACKSPACE = 257;
 const KEY_CLEAR = 263;
 const KEY_ESC = 264;
@@ -99,9 +102,42 @@ function moveDialogFocus(spec, state, delta) {
     }
   }
   if (interactive.length === 0) {
+    const current = state.scrollOffset ?? 0;
+    const layout = computeDialogLayout(spec, 0, current);
+    const maxScroll = Math.max(0, layout.totalRows - layout.maxItems);
+    if (maxScroll > 0) {
+      state.scrollOffset = Math.max(
+        0,
+        Math.min(maxScroll, layout.scrollStart + delta),
+      );
+    }
     return;
   }
   const pos = interactive.indexOf(state.focusIndex);
+  if (delta === -1 && pos === 0) {
+    const layout = computeDialogLayout(
+      spec,
+      state.focusIndex,
+      state.scrollOffset,
+    );
+    if (layout.scrollStart > 0) {
+      state.scrollOffset = layout.scrollStart - 1;
+      return;
+    }
+  }
+  if (delta === 1 && pos === interactive.length - 1) {
+    const layout = computeDialogLayout(
+      spec,
+      state.focusIndex,
+      state.scrollOffset,
+    );
+    const maxScroll = Math.max(0, layout.totalRows - layout.maxItems);
+    if (layout.scrollStart < maxScroll) {
+      state.scrollOffset = layout.scrollStart + 1;
+      return;
+    }
+  }
+  delete state.scrollOffset;
   const nextPos = (pos + delta + interactive.length) % interactive.length;
   state.focusIndex = interactive[nextPos];
 }
@@ -174,10 +210,12 @@ function handleDialogKey(wait, keycode, hooks) {
     const count = focused.choices.length;
     const curOneBased = Number(state.values.get(focused.variable));
     if (keycode === KEY_RIGHT) {
+      delete state.scrollOffset;
       state.openDropdown = true;
       state.dropdownIndex = Math.max(0, Math.min(curOneBased - 1, count - 1));
       hooks.fb.renderDialog(spec, state);
     } else if (keycode === KEY_LEFT) {
+      delete state.scrollOffset;
       const nextIdx = ((curOneBased - 2 + count) % count) + 1;
       state.values.set(focused.variable, nextIdx);
       hooks.fb.renderDialog(spec, state);
@@ -188,12 +226,20 @@ function handleDialogKey(wait, keycode, hooks) {
   if (focused?.type === "request") {
     const cur = String(state.values.get(focused.variable));
     if (keycode >= 32 && keycode <= 126) {
+      delete state.scrollOffset;
       state.values.set(focused.variable, cur + String.fromCharCode(keycode));
       hooks.fb.renderDialog(spec, state);
+    } else if (keycode === KEY_NEGATE) {
+      // TI-89 (-) keycode (also mapped from _/~ in keymap.js) inserts unary minus.
+      delete state.scrollOffset;
+      state.values.set(focused.variable, `${cur}-`);
+      hooks.fb.renderDialog(spec, state);
     } else if (keycode === KEY_BACKSPACE) {
+      delete state.scrollOffset;
       state.values.set(focused.variable, cur.slice(0, -1));
       hooks.fb.renderDialog(spec, state);
     } else if (keycode === KEY_CLEAR) {
+      delete state.scrollOffset;
       state.values.set(focused.variable, "");
       hooks.fb.renderDialog(spec, state);
     }

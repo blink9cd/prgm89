@@ -37,6 +37,9 @@ export function serializeWaitState(wait) {
         ...(wait.state.dropdownIndex !== undefined
           ? { dropdownIndex: wait.state.dropdownIndex }
           : {}),
+        ...(wait.state.scrollOffset !== undefined
+          ? { scrollOffset: wait.state.scrollOffset }
+          : {}),
       },
     };
   }
@@ -122,9 +125,11 @@ export function deserializeWaitState(raw) {
     const spec = parseDialogSpec(raw.spec);
     if (!spec || !isPlainObj(raw.state)) return undefined;
     const st = raw.state;
+    const hasInteractive = spec.items.some((item) => item.type !== "text");
     if (
       !isNonNegInt(st.focusIndex) ||
       (st.focusIndex > 0 && st.focusIndex >= spec.items.length) ||
+      (hasInteractive && spec.items[st.focusIndex].type === "text") ||
       !Array.isArray(st.values) ||
       st.values.length > MAX_UI_ITEMS
     ) {
@@ -185,6 +190,10 @@ export function deserializeWaitState(raw) {
         return undefined;
       }
       state.dropdownIndex = st.dropdownIndex;
+    }
+    if (st.scrollOffset !== undefined) {
+      if (!isNonNegInt(st.scrollOffset)) return undefined;
+      state.scrollOffset = st.scrollOffset;
     }
     return { kind: "dialog", spec, state };
   }

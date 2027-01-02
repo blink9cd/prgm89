@@ -119,7 +119,12 @@ struct PlayerBridge {
   }
 
   func deliverFileToPlayer(_ fileURL: URL) {
-    let isSkin = fileURL.pathExtension.lowercased() == "skn"
+    let ext = fileURL.pathExtension.lowercased()
+    guard fileURL.isFileURL, ["89g", "89p", "skn"].contains(ext) else {
+      deliverErrorToPlayer("Unsupported file type: \(fileURL.lastPathComponent)")
+      return
+    }
+    let isSkin = ext == "skn"
     let limit = isSkin ? AppConfig.maxSkinBytes : AppConfig.maxArchiveBytes
     let limitLabel = isSkin ? "4 MB maximum skin" : "512 KB maximum archive"
 
@@ -154,8 +159,16 @@ struct PlayerBridge {
 
     let kind = isSkin ? "skin" : "archive"
     let encoded = data.base64EncodedString()
+    let nameArg: String
+    if let jsonData = try? JSONSerialization.data(withJSONObject: [fileURL.lastPathComponent]),
+      let jsonArray = String(data: jsonData, encoding: .utf8)
+    {
+      nameArg = ", \(jsonArray)[0]"
+    } else {
+      nameArg = ""
+    }
     let script =
-      "window.__prgm89OpenFromHost && window.__prgm89OpenFromHost('\(kind)', '\(encoded)');"
+      "window.__prgm89OpenFromHost && window.__prgm89OpenFromHost('\(kind)', '\(encoded)'\(nameArg));"
     webView?.evaluateJavaScript(script, completionHandler: nil)
   }
 

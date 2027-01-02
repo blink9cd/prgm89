@@ -49,6 +49,7 @@ export const TI89_KEYS = Object.freeze({
   CLEAR: 263,
   ESC: 264,
   APPS: 265,
+  MODE: 266,
   F1: 268,
   F2: 269,
   F3: 270,
@@ -57,6 +58,7 @@ export const TI89_KEYS = Object.freeze({
   F6: 273,
   F7: 274,
   HOME: 277,
+  CATALOG: 278,
   LEFT: 337,
   UP: 338,
   RIGHT: 340,
@@ -223,4 +225,18 @@ export function applyLatchedModifier(keycode, modifier) {
     return ALPHA_KEY_MAP[keycode] ?? keycode;
   }
   return keycode;
+}
+
+/**
+ * Return `true` when `keycode` should recover from a halted runtime error.
+ *
+ * @param {number} keycode - Incoming TI-89 keycode.
+ * @returns {boolean}
+ */
+export function isErrorRecoveryKey(keycode) {
+  return (
+    keycode === TI89_KEYS.ENTER ||
+    keycode === TI89_KEYS.ESC ||
+    keycode === TI89_KEYS.QUIT
+  );
 }

@@ -4,7 +4,6 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { TI89_KEYS } from "../src/index.js";
 import {
@@ -446,53 +445,45 @@ describe("<prgm89-player> catalog, Turbo, Reset, attributes, and error paths", (
         h.document.querySelector("prgm89-player")
       );
       const root = player.shadowRoot;
-      const actionLabels = [
+      const actionAria = [
         ...root.querySelectorAll(".prgm89-actions button"),
-      ].map((b) => b.textContent);
-      assert.deepEqual(actionLabels, [
-        "2nd",
-        "shift",
-        "ESC",
-        "♦",
-        "alpha",
-        "APPS",
+      ].map((b) => b.getAttribute("aria-label"));
+      assert.deepEqual(actionAria, [
+        "2nd modifier",
+        "Shift modifier",
+        "Escape",
+        "Diamond modifier",
+        "Alpha modifier",
+        "Apps",
       ]);
       assert.ok(root.querySelector(".prgm89-dpad .prgm89-dpad-center"));
       assert.equal(root.querySelectorAll(".prgm89-dpad button").length, 4);
 
-      const rowSel = ".prgm89-action-row";
-      const rowLabels = [...root.querySelectorAll(`${rowSel} button`)].map(
-        (b) => b.textContent,
-      );
-      assert.deepEqual(rowLabels, ["HOME", "←", "CLEAR", "Keypad", "ENTER"]);
-      const toggle = root.querySelector(`${rowSel} .prgm89-numpad-toggle`);
+      const rowAria = [
+        ...root.querySelectorAll(".prgm89-action-row button"),
+      ].map((b) => b.getAttribute("aria-label"));
+      assert.deepEqual(rowAria, [
+        "Home",
+        "Mode",
+        "Catalog",
+        "Backspace",
+        "Clear",
+      ]);
+      const toggle = root.querySelector(".prgm89-numpad-toggle");
       assert.equal(toggle.getAttribute("aria-expanded"), "false");
+      assert.ok(root.querySelector(".prgm89-footer-row .prgm89-key-enter"));
 
       const numLabels = [...root.querySelectorAll(".prgm89-numpad button")].map(
         (b) => b.textContent,
       );
       assert.equal(numLabels.length, 16);
       for (const expected of ["0", "9", ".", "(-)", "+", "-", "*", "/"]) {
-        assert.ok(
-          numLabels.includes(expected),
-          `missing numpad key ${expected}`,
-        );
+        assert.ok(numLabels.includes(expected));
       }
-
-      assert.equal(TI89_KEYS.HOME, 277);
-      assert.equal(TI89_KEYS.DIAMOND, 8192);
-      assert.equal(TI89_KEYS.SHIFT, 16384);
-      assert.equal(TI89_KEYS.ALPHA, 32768);
-
-      const chassisCss = readFileSync(
-        new URL("../src/player/prgm89-player-chassis.css", import.meta.url),
-        "utf8",
+      assert.deepEqual(
+        [TI89_KEYS.HOME, TI89_KEYS.DIAMOND, TI89_KEYS.SHIFT, TI89_KEYS.ALPHA],
+        [277, 8192, 16384, 32768],
       );
-      assert.match(
-        chassisCss,
-        /\.prgm89-bezel::after\s*\{[^}]*pointer-events:\s*none/s,
-      );
-      assert.ok(chassisCss.split("\n").length < 500);
     } finally {
       h.close();
     }

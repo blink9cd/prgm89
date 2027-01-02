@@ -115,9 +115,21 @@ final class Prgm89SchemeHandler: NSObject, WKURLSchemeHandler {
   private func serveBundledFile(task: WKURLSchemeTask, relativePath: String) {
     guard
       let target = resolveBundledFile(webRoot: webRoot, relativePath: relativePath),
-      let data = try? Data(contentsOf: target)
+      let handle = try? FileHandle(forReadingFrom: target)
     else {
       finish(task: task, status: 404, mime: "text/plain", data: Data("Not Found".utf8))
+      return
+    }
+    defer { try? handle.close() }
+    let data: Data
+    do {
+      data = try handle.read(upToCount: AppConfig.maxSkinBytes + 1) ?? Data()
+    } catch {
+      finish(task: task, status: 404, mime: "text/plain", data: Data("Not Found".utf8))
+      return
+    }
+    if data.count > AppConfig.maxSkinBytes {
+      finish(task: task, status: 413, mime: "text/plain", data: Data("Payload Too Large".utf8))
       return
     }
     finish(task: task, status: 200, mime: mimeType(for: target.pathExtension), data: data)
@@ -129,6 +141,7 @@ final class Prgm89SchemeHandler: NSObject, WKURLSchemeHandler {
       "Content-Type": mime,
       "Content-Length": String(data.count),
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     ]
     if let response = HTTPURLResponse(
       url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers

@@ -242,13 +242,13 @@ describe("Round 1 review regressions: catalog identity, lastGameValue, byte limi
       await flushMicrotasks();
       assert.equal(select.value, "0");
 
-      // Verify mac_app/app_boot.js syncs gameSelect and setControlsHint after initial load
+      // Verify mac_app/app_boot.js orders bundled demos first and wires setControlsHint
       const appBoot = readFileSync(
         new URL("../mac_app/app_boot.js", import.meta.url),
         "utf8",
       );
       assert.match(appBoot, /setControlsHint/);
-      assert.match(appBoot, /\.prgm89-game-select/);
+      assert.match(appBoot, /\[\.\.\.BUNDLED_DEMOS,\s*\.\.\.userGames\]/);
     } finally {
       h.close();
     }

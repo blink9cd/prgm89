@@ -46,6 +46,7 @@ describe("player preference persistence (prefs.js)", () => {
       speed: "authentic",
       palette: "classic",
       skinName: "",
+      skinFraming: "cropped",
       grid: false,
       contrast: 0,
     };
@@ -95,6 +96,7 @@ describe("player preference persistence (prefs.js)", () => {
       speed: /** @type {const} */ ("turbo"),
       palette: /** @type {const} */ ("highContrast"),
       skinName: "Ultra TI-89",
+      skinFraming: /** @type {const} */ ("full"),
       grid: true,
       contrast: -2,
     };
@@ -192,15 +194,32 @@ describe("player preference persistence (prefs.js)", () => {
       // Re-setting skins while a skin is already active does not reload
       player.skins = [{ name: "Classic Silver", bytes: skinBytes }];
 
-      // Toggling speed, palette, and clearing skin persists updated prefs
-      player.shadowRoot.querySelector(".prgm89-speed-btn").click();
-      player.shadowRoot.querySelector(".prgm89-palette-btn").click();
+      // Changing speed, palette, framing dropdowns and clearing skin persists updated prefs
+      const speedSel = player.shadowRoot.querySelector(".prgm89-speed-select");
+      speedSel.value = "authentic";
+      speedSel.dispatchEvent(new h.window.Event("change"));
+      const palSel = player.shadowRoot.querySelector(".prgm89-palette-select");
+      palSel.value = "classic";
+      palSel.dispatchEvent(new h.window.Event("change"));
+      const framingSel = player.shadowRoot.querySelector(
+        ".prgm89-framing-select",
+      );
+      framingSel.value = "full";
+      framingSel.dispatchEvent(new h.window.Event("change"));
+      assert.equal(player.getSkinFraming(), "full");
+      player.shadowRoot.querySelector(".prgm89-crop-btn").click();
+      assert.equal(player.getSkinFraming(), "cropped");
+      player.shadowRoot.querySelector(".prgm89-crop-btn").click();
+      assert.equal(player.getSkinFraming(), "full");
+      player.shadowRoot.querySelector(".prgm89-crop-btn").click();
+      assert.equal(player.getSkinFraming(), "cropped");
       player.clearSkin();
 
       assert.deepEqual(loadPlayerPrefs(h.window.localStorage), {
         speed: "authentic",
         palette: "classic",
         skinName: "",
+        skinFraming: "cropped",
         grid: false,
         contrast: 0,
       });

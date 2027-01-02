@@ -143,19 +143,26 @@ describe("<prgm89-player> Shadow DOM, CSP, and loading", () => {
       assert.equal(numpad.hidden, false);
       assert.equal(numpadToggle.getAttribute("aria-expanded"), "true");
 
-      // Speed & palette toggles (cycling Authentic -> Fast -> Turbo -> Authentic)
+      // Speed & palette dropdowns
       assert.equal(player.getSpeed(), "authentic");
-      player.shadowRoot.querySelector(".prgm89-speed-btn").click();
+      const speedSel = player.shadowRoot.querySelector(".prgm89-speed-select");
+      speedSel.value = "fast";
+      speedSel.dispatchEvent(new h.window.Event("change"));
       assert.equal(player.getSpeed(), "fast");
-      player.shadowRoot.querySelector(".prgm89-speed-btn").click();
+      speedSel.value = "turbo";
+      speedSel.dispatchEvent(new h.window.Event("change"));
       assert.equal(player.getSpeed(), "turbo");
-      player.shadowRoot.querySelector(".prgm89-speed-btn").click();
+      speedSel.value = "authentic";
+      speedSel.dispatchEvent(new h.window.Event("change"));
       assert.equal(player.getSpeed(), "authentic");
 
       assert.equal(player.getPalette(), "classic");
-      player.shadowRoot.querySelector(".prgm89-palette-btn").click();
+      const palSel = player.shadowRoot.querySelector(".prgm89-palette-select");
+      palSel.value = "highContrast";
+      palSel.dispatchEvent(new h.window.Event("change"));
       assert.equal(player.getPalette(), "highContrast");
-      player.shadowRoot.querySelector(".prgm89-palette-btn").click();
+      palSel.value = "classic";
+      palSel.dispatchEvent(new h.window.Event("change"));
       assert.equal(player.getPalette(), "classic");
       assert.ok(LCD_PALETTES.highContrast);
 

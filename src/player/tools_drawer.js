@@ -1,17 +1,16 @@
 /**
- * Grouped Tools drawer and Keyboard Cheat-Sheet (`?`) builders for `<prgm89-player>`.
+ * Grouped Settings popover and Keyboard Cheat-Sheet (`?`) builders for `<prgm89-player>`.
  *
  * Uses only `document.createElement` and `textContent` (strict CSP: zero
  * `innerHTML`, zero inline `<style>`, zero `element.style.*`).
  */
 
 /**
- * Typed references to elements inside the grouped Tools drawer.
+ * Typed references to elements inside the Settings popover.
  *
  * @typedef {object} ToolsDrawerRefs
- * @property {HTMLElement} toolsDrawer - Root collapsible Tools drawer.
- * @property {HTMLInputElement} fileInput - Hidden archive file picker.
- * @property {HTMLButtonElement} loadBtn - Load `.89g`/`.89p` button.
+ * @property {HTMLElement} toolsDrawer - Root floating Settings popover.
+ * @property {HTMLButtonElement} toolsCloseBtn - Close button inside Settings popover.
  * @property {HTMLInputElement} skinFileInput - Hidden `.skn` file picker.
  * @property {HTMLButtonElement} loadSkinBtn - Load `.skn` button.
  * @property {HTMLButtonElement} keepLibraryBtn - Keep local file in Library button.
@@ -20,13 +19,13 @@
  * @property {HTMLButtonElement} quickLoadBtn - Quick Load snapshot button.
  * @property {HTMLButtonElement} resetBtn - Reset execution button.
  * @property {HTMLButtonElement} resetSaveBtn - 2-step Reset Save button.
- * @property {HTMLButtonElement} paletteBtn - Classic / High Contrast toggle.
+ * @property {HTMLSelectElement} paletteSelect - Classic LCD / High Contrast `<select>`.
+ * @property {HTMLSelectElement} skinFramingSelect - Cropped / Full Body `<select>`.
  * @property {HTMLButtonElement} gridBtn - Retina LCD Grid toggle.
  * @property {HTMLButtonElement} contrastDecBtn - Decrease contrast (`-`) button.
  * @property {HTMLElement} contrastVal - Current contrast readout (`-3..+3`).
  * @property {HTMLButtonElement} contrastIncBtn - Increase contrast (`+`) button.
  * @property {HTMLButtonElement} savePngBtn - Save 3x LCD PNG button.
- * @property {HTMLButtonElement} sourceBtn - Source & Variables inspector toggle.
  */
 
 /** @type {ReadonlyArray<[string, string]>} */
@@ -41,7 +40,7 @@ const KEYBOARD_SHORTCUTS = [
   ["+ - * / .", "Operators & decimal point"],
   ["Space", "Space character"],
   ["Arrows", "Directional pad"],
-  ["2nd / ALPHA", "Latching on-screen keypad modifiers"],
+  ["2nd / ♦ / alpha", "Latching on-screen keypad modifiers"],
   ["♦+ / ♦-", "Adjust LCD contrast (on-screen keypad)"],
   ["?", "Toggle shortcut guide"],
 ];
@@ -68,24 +67,49 @@ function el(doc, tag, className, text) {
 }
 
 /**
- * Create a labeled group container inside the Tools drawer.
+ * Create a labeled `<select>` field with options.
+ *
+ * @param {Document} doc - Owner document.
+ * @param {string} labelText - Visible label text.
+ * @param {string} selectClass - CSS class for `<select>`.
+ * @param {string} ariaLabel - Accessible label for `<select>`.
+ * @param {ReadonlyArray<[string, string]>} options - `[value, label]` tuples.
+ * @returns {{ field: HTMLLabelElement, select: HTMLSelectElement }}
+ */
+function makeSelectField(doc, labelText, selectClass, ariaLabel, options) {
+  const field = el(doc, "label", "prgm89-field");
+  field.appendChild(el(doc, "span", "prgm89-field-label", labelText));
+  const select = el(doc, "select", `prgm89-select ${selectClass}`);
+  select.setAttribute("aria-label", ariaLabel);
+  for (const [value, text] of options) {
+    const opt = el(doc, "option", "", text);
+    opt.value = value;
+    select.appendChild(opt);
+  }
+  field.appendChild(select);
+  return { field, select };
+}
+
+/**
+ * Create a labeled group container inside the Settings popover.
  *
  * @param {Document} doc - Owner document.
  * @param {string} title - Group heading text.
  * @param {HTMLElement[]} items - Controls belonging to the group.
+ * @param {string} [itemsClass] - Optional class for the items container.
  * @returns {HTMLElement}
  */
-function makeGroup(doc, title, items) {
+function makeGroup(doc, title, items, itemsClass = "prgm89-tools-group-items") {
   const group = el(doc, "div", "prgm89-tools-group");
   const heading = el(doc, "div", "prgm89-tools-group-title", title);
-  const row = el(doc, "div", "prgm89-tools-group-items");
+  const row = el(doc, "div", itemsClass);
   row.append(...items);
   group.append(heading, row);
   return group;
 }
 
 /**
- * Build the grouped Tools drawer (`Files`, `Session`, `Display`, `Inspect`).
+ * Build the floating Settings popover (`Display`, `Session`, `Library`).
  *
  * @param {Document} doc - Owner document.
  * @returns {ToolsDrawerRefs}
@@ -94,54 +118,92 @@ export function buildToolsDrawer(doc) {
   const toolsDrawer = el(doc, "div", "prgm89-tools-drawer");
   toolsDrawer.id = "prgm89-tools-drawer";
   toolsDrawer.setAttribute("role", "region");
-  toolsDrawer.setAttribute("aria-label", "Tools");
+  toolsDrawer.setAttribute("aria-label", "Settings");
   toolsDrawer.hidden = true;
 
-  const fileInput = el(doc, "input", "prgm89-file-input");
-  fileInput.type = "file";
-  fileInput.accept = ".89g,.89p,.skn";
-  fileInput.tabIndex = -1;
-  fileInput.setAttribute("aria-hidden", "true");
-  fileInput.setAttribute("aria-label", "Load TI-89 file");
-
-  const loadBtn = el(
+  const header = el(doc, "div", "prgm89-popover-header");
+  header.appendChild(el(doc, "div", "prgm89-popover-title", "Settings"));
+  const toolsCloseBtn = el(
     doc,
     "button",
-    "prgm89-btn prgm89-load-btn",
-    "Load .89g/.89p",
+    "prgm89-btn prgm89-popover-close-btn prgm89-tools-close-btn",
+    "×",
   );
-  loadBtn.type = "button";
-  loadBtn.setAttribute("aria-label", "Load TI-89 archive file");
+  toolsCloseBtn.type = "button";
+  toolsCloseBtn.setAttribute("aria-label", "Close settings");
+  header.appendChild(toolsCloseBtn);
 
-  const skinFileInput = el(
+  const paletteField = makeSelectField(
     doc,
-    "input",
-    "prgm89-file-input prgm89-skin-file-input",
+    "Palette",
+    "prgm89-palette-select",
+    "LCD color palette",
+    [
+      ["classic", "Classic LCD"],
+      ["highContrast", "High Contrast"],
+    ],
   );
-  skinFileInput.type = "file";
-  skinFileInput.accept = ".skn";
-  skinFileInput.tabIndex = -1;
-  skinFileInput.setAttribute("aria-hidden", "true");
-  skinFileInput.setAttribute("aria-label", "Load TI-89 skin file");
+  const framingField = makeSelectField(
+    doc,
+    "Skin Framing (.skn)",
+    "prgm89-framing-select",
+    "External skin framing",
+    [
+      ["cropped", "Cropped (Large LCD)"],
+      ["full", "Full Body"],
+    ],
+  );
 
-  const loadSkinBtn = el(
+  const displaySelects = el(doc, "div", "prgm89-tools-select-grid");
+  displaySelects.append(paletteField.field, framingField.field);
+
+  const gridBtn = el(doc, "button", "prgm89-btn prgm89-grid-btn", "LCD Grid");
+  gridBtn.type = "button";
+  gridBtn.setAttribute("aria-pressed", "false");
+  gridBtn.setAttribute("aria-label", "Toggle Retina LCD pixel grid");
+
+  const contrastDecBtn = el(
     doc,
     "button",
-    "prgm89-btn prgm89-load-skin-btn",
-    "Load .skn",
+    "prgm89-btn prgm89-contrast-dec-btn",
+    "Contrast -",
   );
-  loadSkinBtn.type = "button";
-  loadSkinBtn.setAttribute("aria-label", "Load TiEmu .skn skin file");
+  contrastDecBtn.type = "button";
+  contrastDecBtn.setAttribute("aria-label", "Decrease LCD contrast");
 
-  const keepLibraryBtn = el(
+  const contrastVal = el(doc, "span", "prgm89-contrast-val", "0");
+  contrastVal.setAttribute("aria-label", "LCD contrast level");
+  contrastVal.setAttribute("aria-live", "polite");
+
+  const contrastIncBtn = el(
     doc,
     "button",
-    "prgm89-btn prgm89-keep-library-btn",
-    "Keep in Library",
+    "prgm89-btn prgm89-contrast-inc-btn",
+    "+",
   );
-  keepLibraryBtn.type = "button";
-  keepLibraryBtn.disabled = true;
-  keepLibraryBtn.setAttribute("aria-label", "Keep loaded file in Library");
+  contrastIncBtn.type = "button";
+  contrastIncBtn.setAttribute("aria-label", "Increase LCD contrast");
+
+  const contrastRange = el(doc, "span", "prgm89-contrast-range", "(-3 to +3)");
+
+  const savePngBtn = el(
+    doc,
+    "button",
+    "prgm89-btn prgm89-save-png-btn",
+    "Save PNG",
+  );
+  savePngBtn.type = "button";
+  savePngBtn.setAttribute("aria-label", "Save LCD screenshot as PNG");
+
+  const displayControls = el(doc, "div", "prgm89-tools-group-items");
+  displayControls.append(
+    gridBtn,
+    contrastDecBtn,
+    contrastVal,
+    contrastIncBtn,
+    contrastRange,
+    savePngBtn,
+  );
 
   const pauseBtn = el(doc, "button", "prgm89-btn prgm89-pause-btn", "Pause");
   pauseBtn.type = "button";
@@ -175,70 +237,44 @@ export function buildToolsDrawer(doc) {
   );
   resetSaveBtn.type = "button";
 
-  const paletteBtn = el(
+  const skinFileInput = el(
+    doc,
+    "input",
+    "prgm89-file-input prgm89-skin-file-input",
+  );
+  skinFileInput.type = "file";
+  skinFileInput.accept = ".skn";
+  skinFileInput.tabIndex = -1;
+  skinFileInput.setAttribute("aria-hidden", "true");
+  skinFileInput.setAttribute("aria-label", "Load TI-89 skin file");
+
+  const loadSkinBtn = el(
     doc,
     "button",
-    "prgm89-btn prgm89-palette-btn",
-    "Classic",
+    "prgm89-btn prgm89-load-skin-btn",
+    "Load .skn…",
   );
-  paletteBtn.type = "button";
-  paletteBtn.setAttribute("aria-pressed", "false");
-  paletteBtn.setAttribute("aria-label", "Toggle High Contrast LCD palette");
+  loadSkinBtn.type = "button";
+  loadSkinBtn.setAttribute("aria-label", "Load TiEmu .skn skin file");
 
-  const gridBtn = el(doc, "button", "prgm89-btn prgm89-grid-btn", "LCD Grid");
-  gridBtn.type = "button";
-  gridBtn.setAttribute("aria-pressed", "false");
-  gridBtn.setAttribute("aria-label", "Toggle Retina LCD pixel grid");
-
-  const contrastDecBtn = el(
+  const keepLibraryBtn = el(
     doc,
     "button",
-    "prgm89-btn prgm89-contrast-dec-btn",
-    "Contrast -",
+    "prgm89-btn prgm89-keep-library-btn",
+    "Keep in Library",
   );
-  contrastDecBtn.type = "button";
-  contrastDecBtn.setAttribute("aria-label", "Decrease LCD contrast");
-
-  const contrastVal = el(doc, "span", "prgm89-contrast-val", "0");
-  contrastVal.setAttribute("aria-label", "LCD contrast level");
-  contrastVal.setAttribute("aria-live", "polite");
-
-  const contrastIncBtn = el(
-    doc,
-    "button",
-    "prgm89-btn prgm89-contrast-inc-btn",
-    "Contrast +",
-  );
-  contrastIncBtn.type = "button";
-  contrastIncBtn.setAttribute("aria-label", "Increase LCD contrast");
-
-  const savePngBtn = el(
-    doc,
-    "button",
-    "prgm89-btn prgm89-save-png-btn",
-    "Save PNG",
-  );
-  savePngBtn.type = "button";
-  savePngBtn.setAttribute("aria-label", "Save LCD screenshot as PNG");
-
-  const sourceBtn = el(
-    doc,
-    "button",
-    "prgm89-btn prgm89-source-btn",
-    "Source & Variables",
-  );
-  sourceBtn.type = "button";
-  sourceBtn.setAttribute("aria-expanded", "false");
-  sourceBtn.setAttribute("aria-controls", "prgm89-source-drawer");
+  keepLibraryBtn.type = "button";
+  keepLibraryBtn.disabled = true;
+  keepLibraryBtn.setAttribute("aria-label", "Keep loaded file in Library");
 
   toolsDrawer.append(
-    makeGroup(doc, "Files", [
-      fileInput,
-      loadBtn,
-      skinFileInput,
-      loadSkinBtn,
-      keepLibraryBtn,
-    ]),
+    header,
+    makeGroup(
+      doc,
+      "Display",
+      [displaySelects, displayControls],
+      "prgm89-tools-group-stack",
+    ),
     makeGroup(doc, "Session", [
       pauseBtn,
       quickSaveBtn,
@@ -246,21 +282,12 @@ export function buildToolsDrawer(doc) {
       resetBtn,
       resetSaveBtn,
     ]),
-    makeGroup(doc, "Display", [
-      paletteBtn,
-      gridBtn,
-      contrastDecBtn,
-      contrastVal,
-      contrastIncBtn,
-      savePngBtn,
-    ]),
-    makeGroup(doc, "Inspect", [sourceBtn]),
+    makeGroup(doc, "Library", [skinFileInput, loadSkinBtn, keepLibraryBtn]),
   );
 
   return {
     toolsDrawer,
-    fileInput,
-    loadBtn,
+    toolsCloseBtn,
     skinFileInput,
     loadSkinBtn,
     keepLibraryBtn,
@@ -269,30 +296,47 @@ export function buildToolsDrawer(doc) {
     quickLoadBtn,
     resetBtn,
     resetSaveBtn,
-    paletteBtn,
+    paletteSelect: paletteField.select,
+    skinFramingSelect: framingField.select,
     gridBtn,
     contrastDecBtn,
     contrastVal,
     contrastIncBtn,
     savePngBtn,
-    sourceBtn,
   };
 }
 
 /**
- * Build the compact Keyboard Cheat-Sheet (`?`) panel.
+ * Build the closable Keyboard Cheat-Sheet (`?`) modal popup and backdrop.
  *
  * @param {Document} doc - Owner document.
- * @returns {HTMLElement}
+ * @returns {{ helpBackdrop: HTMLElement, helpPanel: HTMLElement, helpCloseBtn: HTMLButtonElement }}
  */
 export function buildHelpPanel(doc) {
-  const panel = el(doc, "div", "prgm89-help-panel");
-  panel.id = "prgm89-help-panel";
-  panel.setAttribute("role", "region");
-  panel.setAttribute("aria-label", "Keyboard shortcuts");
-  panel.hidden = true;
+  const helpBackdrop = el(doc, "div", "prgm89-help-backdrop");
+  helpBackdrop.hidden = true;
 
+  const helpPanel = el(doc, "div", "prgm89-help-panel");
+  helpPanel.id = "prgm89-help-panel";
+  helpPanel.setAttribute("role", "dialog");
+  helpPanel.setAttribute("aria-modal", "true");
+  helpPanel.setAttribute("aria-labelledby", "prgm89-help-title");
+  helpPanel.hidden = true;
+
+  const header = el(doc, "div", "prgm89-help-header");
   const title = el(doc, "div", "prgm89-help-title", "Keyboard Shortcuts");
+  title.id = "prgm89-help-title";
+
+  const helpCloseBtn = el(
+    doc,
+    "button",
+    "prgm89-btn prgm89-help-close-btn",
+    "×",
+  );
+  helpCloseBtn.type = "button";
+  helpCloseBtn.setAttribute("aria-label", "Close keyboard shortcuts");
+  header.append(title, helpCloseBtn);
+
   const list = el(doc, "dl", "prgm89-help-grid");
   for (const [keyLabel, desc] of KEYBOARD_SHORTCUTS) {
     const dt = el(doc, "dt", "prgm89-help-key");
@@ -300,6 +344,7 @@ export function buildHelpPanel(doc) {
     const dd = el(doc, "dd", "prgm89-help-desc", desc);
     list.append(dt, dd);
   }
-  panel.append(title, list);
-  return panel;
+  helpPanel.append(header, list);
+  helpBackdrop.appendChild(helpPanel);
+  return { helpBackdrop, helpPanel, helpCloseBtn };
 }

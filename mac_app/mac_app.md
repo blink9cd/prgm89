@@ -19,18 +19,18 @@ python3 mac_app/mac_app.py [--install-dir PATH] [--skins-dir PATH] [--games-dir 
                            [--support-dir PATH] [--build-only] [--uninstall]
 ```
 
-| Option               | Default                              | Meaning                                                                              |
-| -------------------- | ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `--install-dir PATH` | `~/Applications`                     | Destination folder for `Prgm89.app`.                                                 |
-| `--skins-dir PATH`   | `None`                               | Optional folder of `.skn` files to copy recursively into Application Support.        |
-| `--games-dir PATH`   | `None`                               | Optional folder of `.89g`/`.89p` files to copy recursively into Application Support. |
-| `--support-dir PATH` | ~/Library/Application Support/Prgm89 | Application Support directory for runtime user skins and games.                      |
-| `--build-only`       | `False`                              | Build and sign into `--install-dir` without copying user skins/games.                |
-| `--uninstall`        | `False`                              | Remove `Prgm89.app` from `--install-dir`.                                            |
+| Option               | Default                                | Meaning                                                                              |
+| -------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `--install-dir PATH` | `~/Applications`                       | Destination folder for `Prgm89.app`.                                                 |
+| `--skins-dir PATH`   | `None`                                 | Optional folder of `.skn` files to copy recursively into Application Support.        |
+| `--games-dir PATH`   | `None`                                 | Optional folder of `.89g`/`.89p` files to copy recursively into Application Support. |
+| `--support-dir PATH` | `~/Library/Application Support/Prgm89` | Application Support directory for runtime user skins and games.                      |
+| `--build-only`       | `False`                                | Build and sign into `--install-dir` without copying user skins/games.                |
+| `--uninstall`        | `False`                                | Remove `Prgm89.app` from `--install-dir`.                                            |
 
 ## Build and install
 
-From the `prgm89` project root, build and install `Prgm89.app` into
+From the repository root, build and install `Prgm89.app` into
 `~/Applications`:
 
 ```bash
@@ -70,13 +70,13 @@ python3 mac_app/mac_app.py \
   precedence: the first skin whose name contains `classictitanium` (excluding `compact`),
   then the first skin whose name contains `ultra sharp`, then the first available skin;
   `Classic (PRGM-89)` always remains selectable in the skin dropdown.
-- **Native file picker:** Click **Tools -> Load .89g/.89p** or **Tools -> Load .skn**
-  inside the player, or press `⌘O`.
+- **Native file picker:** Click **Load…** in the toolbar or
+  **Settings (`⚙︎`) -> Load .skn…** inside the player, or press `⌘O`.
 - **Drag-and-drop / Finder:** Drag any `.89g`, `.89p`, or `.skn` file onto the calculator
   window or onto the Dock icon.
-- **Save PNG screenshot:** Click **Tools -> Save PNG** inside the player to open a native
-  macOS Save panel and export a 3x integer-scaled PNG of the LCD canvas (480x300, or
-  1440x900 with LCD Grid enabled).
+- **Save PNG screenshot:** Click **Settings (`⚙︎`) -> Save PNG** inside the player to open
+  a native macOS Save panel and export a 3x integer-scaled PNG of the LCD canvas (480x300,
+  or 1440x900 with LCD Grid enabled).
 
 ## Uninstalling
 

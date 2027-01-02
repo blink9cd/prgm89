@@ -61,17 +61,46 @@ class TestMacAppBuilder(unittest.TestCase):
 
     def test_build_info_plist_document_types(self) -> None:
         """Generated Info.plist declares Dock app keys and .89g/.89p/.skn types."""
-        raw = mac_app.build_info_plist()
+        with tempfile.TemporaryDirectory() as tmp:
+            empty_home = Path(tmp)
+            raw = mac_app.build_info_plist(about_home=empty_home)
         parsed = plistlib.loads(raw)
         self.assertEqual(parsed["CFBundleIdentifier"], mac_app.BUNDLE_ID)
-        self.assertEqual(parsed["CFBundleName"], mac_app.APP_DISPLAY_NAME)
+        self.assertEqual(parsed["CFBundleName"], "PRGM-89")
+        self.assertEqual(parsed["CFBundleDisplayName"], "PRGM-89")
+        self.assertEqual(parsed["CFBundleVersion"], mac_app.APP_BUILD_YEAR)
         self.assertEqual(parsed["CFBundleExecutable"], mac_app.EXECUTABLE_NAME)
         self.assertEqual(parsed["CFBundleIconFile"], "AppIcon")
         self.assertNotIn("LSUIElement", parsed)
+        self.assertNotIn("NSHumanReadableCopyright", parsed)
         extensions: set[str] = set()
         for doc_type in parsed["CFBundleDocumentTypes"]:
             extensions.update(doc_type["CFBundleTypeExtensions"])
         self.assertTrue({"89g", "89p", "skn"} <= extensions)
+
+    def test_build_info_plist_reads_local_about_metadata(self) -> None:
+        """Optional about.toml populates copyright and build year; bad inputs are ignored."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            cfg = home / ".config" / "menubar_kit" / "about.toml"
+            cfg.parent.mkdir(parents=True)
+            _write_utf8(
+                cfg,
+                'credit = "Copyright 2027 Example Author"\nbuild_year = "2027"\n',
+            )
+            parsed = plistlib.loads(mac_app.build_info_plist(about_home=home))
+            self.assertEqual(
+                parsed["NSHumanReadableCopyright"], "Copyright 2027 Example Author"
+            )
+            self.assertEqual(parsed["CFBundleVersion"], "2027")
+
+            # Invalid TOML, oversized files, and invalid values fall back safely
+            _write_utf8(cfg, "not = [valid toml")
+            self.assertEqual(mac_app.read_local_about_metadata(home), {})
+            _write_utf8(cfg, "x" * 5000)
+            self.assertEqual(mac_app.read_local_about_metadata(home), {})
+            _write_utf8(cfg, 'credit = "bad\\u0007"\nbuild_year = "nope"\n')
+            self.assertEqual(mac_app.read_local_about_metadata(home), {})
 
     def test_copy_web_bundle_copies_expected_files(self) -> None:
         """Web bundle copies .js/.css from src, bundled demos, and app shell."""

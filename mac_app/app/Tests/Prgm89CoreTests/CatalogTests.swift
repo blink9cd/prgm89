@@ -22,6 +22,7 @@ final class CatalogTests: XCTestCase {
     XCTAssertFalse(isSafeFilename(".."))
     XCTAssertFalse(isSafeFilename("../secret"))
     XCTAssertFalse(isSafeFilename("a\\b"))
+    XCTAssertFalse(isSafeFilename("bad\0name"))
   }
 
   func testSafeRelativePathAllowsNestedAndRejectsTraversal() {
@@ -63,17 +64,28 @@ final class CatalogTests: XCTestCase {
     XCTAssertNil(resolveUserFile(baseDir: fsRoot, relativePath: "nonexistent_ti89_file"))
   }
 
-  func testResolveBundledFileAllowsChildrenAndRejectsEscape() {
-    let root = URL(fileURLWithPath: "/tmp/prgm89_web_root", isDirectory: true)
-    let valid = resolveBundledFile(webRoot: root, relativePath: "src/index.js")
+  func testResolveBundledFileAllowsChildrenAndRejectsEscape() throws {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "prgm89_bundled_resolve_\(UUID().uuidString)", isDirectory: true)
+    let webRoot = tmp.appendingPathComponent("web", isDirectory: true)
+    let srcDir = webRoot.appendingPathComponent("src", isDirectory: true)
+    let outsideFile = tmp.appendingPathComponent("secret.js")
+    try FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+
+    let validFile = srcDir.appendingPathComponent("index.js")
+    try Data("export {};\n".utf8).write(to: validFile)
+    try Data("secret".utf8).write(to: outsideFile)
+    let escapeLink = webRoot.appendingPathComponent("escape.js")
+    try FileManager.default.createSymbolicLink(at: escapeLink, withDestinationURL: outsideFile)
+
+    let valid = resolveBundledFile(webRoot: webRoot, relativePath: "src/index.js")
     XCTAssertEqual(valid?.lastPathComponent, "index.js")
 
-    let escaped = resolveBundledFile(webRoot: root, relativePath: "../etc/passwd")
-    XCTAssertNil(escaped)
-
-    let fsRoot = URL(fileURLWithPath: "/", isDirectory: true)
-    let resolved = resolveBundledFile(webRoot: fsRoot, relativePath: "index.html")
-    XCTAssertEqual(resolved?.path, "/index.html")
+    XCTAssertNil(resolveBundledFile(webRoot: webRoot, relativePath: "../secret.js"))
+    XCTAssertNil(resolveBundledFile(webRoot: webRoot, relativePath: "escape.js"))
+    XCTAssertNil(resolveBundledFile(webRoot: webRoot, relativePath: "src"))
+    XCTAssertNil(resolveBundledFile(webRoot: webRoot, relativePath: "missing.js"))
   }
 
   func testBuildUserCatalogPrioritizesClassicTitaniumOverUltraSharp() throws {

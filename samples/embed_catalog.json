@@ -2,7 +2,7 @@
   {
     "name": "Snake89 (demo_snake89.89p)",
     "url": "./demo_snake89.89p",
-    "controls": "Arrow keys to steer · ENTER to restart · ESC to end"
+    "controls": "ENTER to start · Arrow keys to steer · ESC to end"
   },
   {
     "name": "Hello Demo (demo_hello.89p)",

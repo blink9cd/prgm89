@@ -2,6 +2,36 @@
 
 Notable changes to Prgm89, newest first.
 
+## 0.2.0 - 2027-01-02
+
+### Added
+
+- Proportional TI-89 `F_4x6` small-font dialog rendering, automatic wrapping of overlong
+  `Text` lines, scroll indicators, and vertical keyboard scrolling for multi-row text and
+  mixed dialogs (persisted across quick-save snapshots).
+- Inline **Restart** recovery button on the runtime error banner, plus `Enter`, `Esc`, and
+  `2nd+Quit` keyboard recovery without reloading the page or app.
+- Built-in TI-89 chassis redesign with floating Settings and Source popovers, skin crop
+  mode, and idle splash animation.
+
+### Changed
+
+- Moved the **Load…** button beside the **Game** selector in the first toolbar row with
+  consistent control height and neutral styling.
+- Locally loaded `.89g` and `.89p` files now appear in and are selected in the **Game**
+  dropdown immediately across web and macOS hosts, disambiguating collisions with
+  URL-backed catalog entries using a `(local)` suffix.
+- Scoped `role="status"` and `aria-live="polite"` to a persistent `.prgm89-status-text`
+  span so inline action buttons are not announced as status prose.
+
+### Fixed
+
+- Space-padded TI-BASIC dialog text (such as double-down confirmation prompts) no longer
+  truncates trailing words on the right edge of the dialog box.
+- Pressing `(-)` inside a `Dialog` `Request` field now inserts `-`.
+- Restoring a healthy quick-save snapshot from a halted runtime error clears the error
+  state cleanly so keyboard input resumes.
+
 ## 0.1.0 - 2026-12-29
 
 ### Added
